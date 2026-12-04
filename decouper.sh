@@ -25,7 +25,7 @@ Usage : $0 [-t taille] [-m modèle]... document.md dossier_de_travail
   -t taille   taille maximale d'une tranche, en caractères
   -m modèle   modèle à prendre en compte (répétable) ; par défaut, tous les
               modèles d'extraction installés (refine, map-reduce,
-              premier-dernier ; fr et en)
+              premier-dernier, resume ; fr et en)
 EOF
   exit 1
 }
@@ -52,7 +52,7 @@ if [ -n "$taille" ]; then
 fi
 
 if [ ${#modeles[@]} -eq 0 ]; then
-  for mode in refine map-reduce premier-dernier; do
+  for mode in refine map-reduce premier-dernier resume; do
     for langue in fr en; do
       if ollama show "$mode-$langue" > /dev/null 2>&1; then
         modeles+=("$mode-$langue")
@@ -69,12 +69,12 @@ else
   done
 fi
 
-# Taille maximale commune à tous les modèles retenus. refine relit ses notes
-# précédentes : il réserve deux fois num_predict.
+# Taille maximale commune à tous les modèles retenus. refine et resume
+# relisent leur réponse précédente : ils réservent deux fois num_predict.
 max=""
 for m in "${modeles[@]}"; do
   k=1
-  case "$m" in refine-*) k=2 ;; esac
+  case "$m" in refine-*|resume-*) k=2 ;; esac
   b=$(budget_tranche "$m" $((QUESTION_MAX + TEXTE_FIXE_CAR)) "$k")
   if [ -z "$max" ] || [ "$b" -lt "$max" ]; then max=$b; fi
 done

@@ -4,13 +4,14 @@ Scripts bash pour extraire d'un long document Markdown ce qui répond à une
 question, avec un modèle local servi par [ollama](https://ollama.com).
 Le document est d'abord découpé en tranches, une fois pour toutes, dans un
 dossier de travail. Chaque question est ensuite traitée sur ces tranches selon
-l'un des trois modes ci-dessous.
+l'un des quatre modes ci-dessous.
 
 | Mode | Dossier | Principe | Résultat (dans `travail/<série>/`) |
 |------|---------|----------|----------|
 | refine | `refine/` | Chaque tranche est lue avec les notes précédentes, que le modèle réécrit. | `NNN.md` (notes après la tranche NNN), `fusion_<de>-<à>.md` |
 | map-reduce | `map-reduce/` | Chaque tranche est traitée isolément, sans renvoyer les résultats précédents, puis les résultats sont fusionnés. | `NNN.md` (réponse pour la tranche NNN), `final_<de>-<à>.md` |
 | premier-dernier | `premier-dernier/` | Trouve le premier et le dernier élément qui satisfont un critère. | `NNN.md` (tranches analysées), `final_<de>-<à>.md` (deux lignes) |
+| resume | `resume/` | Résumé en texte libre, sans format : chaque tranche est résumée et ajoutée au résumé, le résumé précédent pesant plus que la tranche. | `NNN.md` (résumé après la tranche NNN ; le dernier est le résumé final) |
 
 Chaque dossier contient un script et deux définitions d'agent (`<mode>-fr.Modelfile`,
 `<mode>-en.Modelfile`). Le nom du modèle ollama est celui du fichier.
@@ -18,7 +19,7 @@ Chaque dossier contient un script et deux définitions d'agent (`<mode>-fr.Model
 ## Installation
 
 ```bash
-for d in refine map-reduce premier-dernier; do
+for d in refine map-reduce premier-dernier resume; do
   for l in fr en; do ollama create "$d-$l" -f "$d/$d-$l.Modelfile"; done
 done
 ```
@@ -57,6 +58,7 @@ quart de la taille. Une ligne trop longue est coupée entre deux mots.
 refine/refine.sh [-d de] [-a à] fr|en dossier_de_travail série "question"
 map-reduce/map-reduce.sh [-d de] [-a à] fr|en dossier_de_travail série "question"
 premier-dernier/premier-dernier.sh [-d de] [-a à] fr|en dossier_de_travail série "critère"
+resume/resume.sh [-d de] [-a à] fr|en dossier_de_travail série "demande"
 ```
 
 - Les résultats vont dans `dossier_de_travail/série/`, un fichier par tranche, nommé
@@ -270,6 +272,37 @@ Seules les tranches nécessaires sont analysées. Une tranche très dense
 (un dictionnaire, par exemple) peut atteindre la limite `num_predict` : le script
 s'arrête alors, et il faut redécouper avec une taille plus petite.
 
+## Resume : fonctionnement
+
+Le prompt ne contient pas de format de réponse : la demande suffit (« Résume ce
+texte dans le style de l'auteur. »), le reste est dans le Modelfile.
+
+Le modèle ne recopie jamais rien. Les essais l'ont montré : il résume bien un
+texte en un nombre de mots donné, mais recopie tel quel un texte qu'on lui
+demande de réécrire plus court. Il n'a donc qu'une tâche, résumer un texte en
+`MOTS` mots, et le script fait le reste :
+
+- à chaque tranche, le modèle résume la tranche, avec le résumé précédent comme
+  contexte (sans le répéter) ; le script ajoute sa réponse à la suite, séparée
+  par une espace : le résumé reste un seul paragraphe ;
+- poids : à la tranche n, le résumé précédent couvre n−1 tranches et compte n−1
+  fois plus que la tranche (poids égal à la tranche 2, double à la tranche 3...).
+  La tranche est donc résumée en (mots du résumé précédent) / (n−1) mots ;
+- quand le résumé dépasserait `RESUME_MOTS` mots, un appel préalable le condense,
+  passé comme un extrait à résumer, en `RESUME_REDUIT` × `RESUME_MOTS` mots. Si le
+  résultat dépasse la cible de plus de 10 %, la condensation est relancée sur le
+  texte obtenu avec une cible réduite de 20 %, jusqu'à `CONDENSER_ESSAIS` fois ;
+- une tranche qui n'apporte rien (page de titre, table) : le modèle répond `RIEN`
+  et le résumé reste inchangé.
+
+| Variable | Défaut | Rôle |
+|----------|--------|------|
+| `RESUME_MOTS` | 600 | longueur maximale du résumé, en mots |
+| `RESUME_REDUIT` | 0.7 | part de `RESUME_MOTS` après condensation |
+| `RESUME_TRANCHE` | 150 | longueur du résumé de la première tranche |
+| `MOTS_TRANCHE_MIN` | 20 | longueur minimale du résumé d'une tranche |
+| `CONDENSER_ESSAIS` | 3 | nombre maximal d'essais d'une condensation |
+
 ## Organisation
 
 ```
@@ -279,6 +312,7 @@ lib/commun.sh        découpage, séries, budget de contexte, batterie, tempéra
 refine/              refine.sh, refine-fr.Modelfile, refine-en.Modelfile
 map-reduce/          map-reduce.sh, map-reduce-fr.Modelfile, map-reduce-en.Modelfile
 premier-dernier/     premier-dernier.sh, premier-dernier-fr.Modelfile, premier-dernier-en.Modelfile
+resume/              resume.sh, resume-fr.Modelfile, resume-en.Modelfile
 exemples/            document de test
 ```
 

@@ -3,7 +3,7 @@
 Bash scripts that extract, from a long Markdown document, what answers a
 question, using a local model served by [ollama](https://ollama.com).
 The document is first split into slices, once and for all, in a working
-directory. Each question is then processed over these slices by one of three modes.
+directory. Each question is then processed over these slices by one of four modes.
 French documentation: [LISEZMOI.md](LISEZMOI.md). Code comments and messages are in French.
 
 | Mode | Directory | Principle | Output (in `work/<series>/`) |
@@ -11,6 +11,7 @@ French documentation: [LISEZMOI.md](LISEZMOI.md). Code comments and messages are
 | refine | `refine/` | Each slice is read together with the previous notes, which the model rewrites. | `NNN.md` (notes after slice NNN), `fusion_<from>-<to>.md` |
 | map-reduce | `map-reduce/` | Each slice is processed on its own, without feeding back earlier results, then the results are merged. | `NNN.md` (answer for slice NNN), `final_<from>-<to>.md` |
 | first-last (`premier-dernier`) | `premier-dernier/` | Finds the first and last items that meet a criterion. | `NNN.md` (slices analysed), `final_<from>-<to>.md` (two lines) |
+| summary (`resume`) | `resume/` | Free-text summary with no format: each slice is summarised and appended to the summary, the previous summary weighing more than the slice. | `NNN.md` (summary after slice NNN; the last one is the final summary) |
 
 Each directory holds one script and two agent definitions (`<mode>-fr.Modelfile`,
 `<mode>-en.Modelfile`). The ollama model is named after the file.
@@ -18,7 +19,7 @@ Each directory holds one script and two agent definitions (`<mode>-fr.Modelfile`
 ## Setup
 
 ```bash
-for d in refine map-reduce premier-dernier; do
+for d in refine map-reduce premier-dernier resume; do
   for l in fr en; do ollama create "$d-$l" -f "$d/$d-$l.Modelfile"; done
 done
 ```
@@ -55,6 +56,7 @@ size. An overlong line is split between words.
 refine/refine.sh [-d from] [-a to] fr|en working_directory series "question"
 map-reduce/map-reduce.sh [-d from] [-a to] fr|en working_directory series "question"
 premier-dernier/premier-dernier.sh [-d from] [-a to] fr|en working_directory series "criterion"
+resume/resume.sh [-d from] [-a to] fr|en working_directory series "request"
 ```
 
 - Results go to `working_directory/series/`, one file per slice, named after the
@@ -257,6 +259,37 @@ For the last item, the scan starts from the end and never goes before the first 
 Only the slices needed are analysed. A very dense slice (a dictionary, for example)
 may hit the `num_predict` limit: the script then stops, and you should re-split with a smaller size.
 
+## Summary: how it works
+
+The prompt holds no answer format: the request is enough ("Summarise this text
+in the author's style."), the rest is in the Modelfile.
+
+The model never copies anything. Tests showed it summarises a text in a given
+number of words well, but copies unchanged a text it is asked to rewrite
+shorter. Its only task is therefore to summarise a text in `WORDS` words, and the
+script does the rest:
+
+- at each slice, the model summarises the slice, with the previous summary as
+  context (without repeating it); the script appends its answer, separated by a
+  space: the summary stays a single paragraph;
+- weights: at slice n, the previous summary covers n−1 slices and counts n−1
+  times more than the slice (equal weight at slice 2, double at slice 3...). The
+  slice is therefore summarised in (previous summary words) / (n−1) words;
+- when the summary would exceed `RESUME_MOTS` words, a prior call condenses it,
+  passed as an excerpt to summarise, into `RESUME_REDUIT` × `RESUME_MOTS` words. If
+  the result exceeds the target by more than 10 %, condensing is run again on the
+  text obtained with a 20 % lower target, up to `CONDENSER_ESSAIS` times;
+- a slice that adds nothing (title page, table): the model replies `NOTHING` and
+  the summary is left unchanged.
+
+| Variable | Default | Purpose |
+|----------|---------|---------|
+| `RESUME_MOTS` | 600 | max summary length, in words |
+| `RESUME_REDUIT` | 0.7 | share of `RESUME_MOTS` after condensing |
+| `RESUME_TRANCHE` | 150 | length of the first slice's summary |
+| `MOTS_TRANCHE_MIN` | 20 | min length of a slice's summary |
+| `CONDENSER_ESSAIS` | 3 | max attempts at condensing |
+
 ## Layout
 
 ```
@@ -266,6 +299,7 @@ lib/commun.sh        slicing, series, context budget, battery, temperature, olla
 refine/              refine.sh, refine-fr.Modelfile, refine-en.Modelfile
 map-reduce/          map-reduce.sh, map-reduce-fr.Modelfile, map-reduce-en.Modelfile
 premier-dernier/     premier-dernier.sh, premier-dernier-fr.Modelfile, premier-dernier-en.Modelfile
+resume/              resume.sh, resume-fr.Modelfile, resume-en.Modelfile
 exemples/            test document
 ```
 
