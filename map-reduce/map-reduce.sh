@@ -36,9 +36,9 @@ question="$4"
 modele="map-reduce-$langue"
 
 case "$langue" in
-  fr) t_extrait="EXTRAIT"; t_question="QUESTION"
+  fr) t_constantes="CONSTANTES"; t_extrait="EXTRAIT"; t_question="QUESTION"
       consigne="Extrais maintenant de cet extrait les éléments qui répondent à la question, au format demandé." ;;
-  en) t_extrait="EXCERPT"; t_question="QUESTION"
+  en) t_constantes="CONSTANTS"; t_extrait="EXCERPT"; t_question="QUESTION"
       consigne="Now extract from this excerpt the items that answer the question, in the required format." ;;
   *)  erreur "Langue invalide : $langue (fr ou en)" ;;
 esac
@@ -46,9 +46,10 @@ verifier_modele "$modele" "$ici/$modele.Modelfile"
 etat_materiel
 preparer_serie "$travail" "$nom" "$(printf 'mode=map-reduce\nlangue=%s\nquestion=%s' "$langue" "$question")" "$de" "$a"
 
-# Prompt de la tranche : prompt index extrait.
+# Prompt de la tranche : prompt numéro extrait. La constante porte le nom
+# de la section de l'extrait (EXTRAIT=<n>).
 prompt() {
-  prompt_complet "$1" "$consigne" "$t_extrait" "$2" "$t_question" <(printf '%s\n' "$question")
+  prompt_complet "$t_constantes" "$t_extrait=$1" "$consigne" "$t_extrait" "$2" "$t_question" <(printf '%s\n' "$question")
 }
 # Texte fixe (hors extrait).
 verifier_tranches "$modele" "$(prompt "$INDEX_BUDGET" /dev/null | wc -m)" 1

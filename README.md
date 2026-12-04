@@ -96,7 +96,8 @@ Once an item shows up in slice n, you can ask a more precise question over a
 narrow range around n, in a new series. In refine, the starting notes are the file
 just before the first slice: `000.md` without `-d`, `011.md` with `-d 12`. If it
 exists, it is used as is, so you can write or fix it by hand before running the
-script. Otherwise it is created empty.
+script. Otherwise it is created empty. The starting notes are not part of the
+range's merge, which only keeps what the range's slices say (see "Merging").
 
 Taking back control between passes, rather than chaining the model's outputs
 automatically, avoids piling up its hallucinations.
@@ -107,7 +108,7 @@ automatically, avoids piling up its hallucinations.
 
 ```bash
 ./decouper.sh -t 300 exemples/debats.md travail-debats
-refine/refine.sh fr travail-debats temperature "Quels sujets sont débattus ? Pour chaque sujet, indique la température du débat entre 0° (calme) et 100° (très houleux)."
+refine/refine.sh fr travail-debats temperature "Quels sujets sont débattus ? Pour chaque sujet, donne la VARIABLE TEMPERATURE du débat, entre 0° (calme) et 100° (très houleux)."
 premier-dernier/premier-dernier.sh fr travail-debats nourriture "un mot qui désigne une forme de nourriture ou d'aliment"
 # Then, on the 13 March session only (slices 3 and 4), with starting notes
 # written by hand in travail-debats/fonciere/002.md:
@@ -121,11 +122,33 @@ The refine and map-reduce agents produce a title followed by a list, one line pe
 ```
 # Debated topics and temperature
 
-* **Land tax reform** distinction between productive and unproductive land (Temperature: 50°)
+* **Land tax reform** distinction between productive and unproductive land (EXCERPT: 3; TEMPERATURE: 50°)
 ```
 
-The part in parentheses only holds data the question explicitly asks for each
-item. When the question asks for no such data, it is left out.
+The parenthesis holds the item's VARIABLES, written as `NAME: value`, separated
+by `;`:
+- `EXCERPT` (`EXTRAIT` in French), always present: the number of the slice where
+  the line was written or, in refine, last updated;
+- then the VARIABLES the question asks for each item, each with its value in that
+  slice only. Name them in CAPITALS in the question (`TEMPERATURE`): the model
+  reuses the name, and capitals tell it which words structure the message.
+
+The message sent to the model starts with a `=== CONSTANTS ===` section, one per
+line (`NAME=value`): `EXCERPT=<n>`, and in refine, when needed, `MAX_LINES=<m>`
+(see below).
+
+### Notes length in refine
+
+The model appends new items at the end of the notes. When the previous notes
+reach `LIGNES_SEUIL` (70 %) of the limit, the script adds the `MAX_LINES`
+constant; the model then first adds every new item, and removes the oldest lines
+at the beginning if needed, except those it has just updated. The merge keeps the
+removed lines. The rest of the time the constant is absent, so the model is not
+tempted to fill the space.
+
+The limit is computed from the previous notes: average cost of a line in tokens
+(characters / `CAR_PAR_TOKEN` / lines), and available room
+`LIGNES_PART` × `num_predict` (80 %).
 
 ## Merging: `fusion.sh`
 
@@ -134,11 +157,26 @@ item. When the question asks for no such data, it is left out.
 ```
 
 The script reads the files in order and ignores titles and free text.
-It keeps every list item in order of first appearance and skips a line already seen.
-Whitespace and the `*`/`-` bullet are normalized.
-The most frequent title is kept, unless `-t` sets one.
+It assumes the model does not get the number wrong: in a file `NNN.md`, it only
+keeps lines whose `EXCERPT` is NNN. In refine, the others are lines copied from an
+earlier slice; a line with another number is a mistake, ignored as well. The number
+of ignored lines is printed. A file whose name is not a number is read whole.
 
-- In refine, it runs automatically over the notes of the range, starting notes included (`fusion_<from>-<to>.md`). This recovers items the model dropped or changed along the way.
+An item is identified by its bold main idea. Its distinct details are joined
+with " / ", and its VARIABLES are gathered in file order: `EXCERPT` as ranges of
+numbers, the others as a series of values.
+
+```
+003.md: * **Land tax** detail (EXCERPT: 3; TEMPERATURE: 20°)
+004.md: * **Land tax** detail (EXCERPT: 3; TEMPERATURE: 20°)   ignored
+005.md: * **Land tax** detail (EXCERPT: 5; TEMPERATURE: 50°)
+merge:  * **Land tax** detail (EXCERPT: 1-3, 5; TEMPERATURE: 10°, 10°, 20°, 50°)
+```
+
+Whitespace and the `*`/`-` bullet are normalized. The most frequent title is
+kept, unless `-t` sets one.
+
+- In refine, it runs automatically over the notes of the range's slices (`fusion_<from>-<to>.md`). This recovers lines the model removed or changed along the way.
 - In map-reduce, it is the *reduce* step (`final_<from>-<to>.md`).
 
 ## Context size guarantee
@@ -151,7 +189,7 @@ max_chars = (num_ctx − k × num_predict − system − fixed text − MARGE_TO
 ```
 
 - `num_ctx`, `num_predict` and the system prompt are read from the model (`ollama show`).
-- The fixed text is the prompt built by `prompt_complet` (`lib/commun.sh`) without excerpt or notes, using a 5-digit dummy index: the leading `=== VARIABLE ===` / `index=<n>` section (slice number, 43 for `043.md`), section headers, question and instruction. When splitting, the question is not known yet: `QUESTION_MAX` characters are counted for it, plus 500 for the rest.
+- The fixed text is the prompt built by `prompt_complet` (`lib/commun.sh`) without excerpt or notes, using 5-digit dummy constants: the leading `=== CONSTANTS ===` section (`EXCERPT=<n>`, slice number, 43 for `043.md`; in refine, `MAX_LINES=<m>`), section headers, question and instruction. When splitting, the question is not known yet: `QUESTION_MAX` characters are counted for it, plus 500 for the rest.
 - `k = 1` reserves room for the answer. In refine, `k = 2`: the notes read back are a previous answer, so they are bounded by `num_predict`.
 - `CAR_PAR_TOKEN` defaults to 2.5, a conservative ratio (about 4.3 chars/token measured on French text with gemma4).
 
@@ -199,6 +237,8 @@ conservative for this document (numbers, tables, URLs, code...).
 | `MARGE_TOKENS` | 256 | room for the chat template |
 | `RATIO_MAX` | 8 | chars/token ratio above which the answer is rejected (truncated prompt) |
 | `CIBLE_CTX` | 0.35 | max share of `num_ctx` taken by the excerpt (between 0 and 1) |
+| `LIGNES_PART` | 0.8 | refine: share of `num_predict` the notes may take |
+| `LIGNES_SEUIL` | 0.7 | refine: `MAX_LINES` is only given from this share of the limit on |
 | `TEMP_MAX` | 90 | temperature (°C) that triggers a pause |
 | `PAUSE_MAX` | 600 | max length (s) of a temperature pause before stopping |
 | `OLLAMA_URL` | `http://127.0.0.1:11434` | ollama server address |
@@ -217,7 +257,7 @@ may hit the `num_predict` limit: the script then stops, and you should re-split 
 
 ```
 decouper.sh          splits a document into a working directory
-fusion.sh            de-duplicating merge (refine and map-reduce)
+fusion.sh            merges each item's VARIABLES (refine and map-reduce)
 lib/commun.sh        slicing, series, context budget, battery, temperature, ollama call
 refine/              refine.sh, refine-fr.Modelfile, refine-en.Modelfile
 map-reduce/          map-reduce.sh, map-reduce-fr.Modelfile, map-reduce-en.Modelfile

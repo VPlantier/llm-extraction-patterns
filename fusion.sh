@@ -1,10 +1,14 @@
 #!/usr/bin/env bash
-# Fusionne des fichiers de résultats (refine ou map-reduce) en une seule liste.
+# Fusionne des fichiers de résultats (refine ou map-reduce) en une seule liste
+# (règles détaillées dans extraction.awk).
 #
 # Les fichiers sont lus dans l'ordre donné (ou, pour un dossier, dans l'ordre
 # naturel de leurs noms). Seuls les éléments de liste (lignes commençant par
-# « * » ou « - ») sont conservés, dans l'ordre de première apparition ; une
-# ligne déjà vue est ignorée. Les titres et tout autre texte sont ignorés.
+# « * » ou « - ») sont conservés, dans l'ordre de première apparition. Dans
+# NNN.md, seules les lignes marquées EXTRAIT: NNN comptent ; un élément est
+# identifié par son idée générale en gras, ses précisions différentes sont
+# mises à la suite (« / ») et ses VARIABLES réunies (EXTRAIT: 1-3, 5; TEMPERATURE: 10°, 10°, 20°, 50°).
+# Les titres et tout autre texte sont ignorés.
 # Le fichier produit reprend le titre le plus fréquent (ou celui donné par -t).
 set -euo pipefail
 
@@ -39,7 +43,7 @@ if [ -n "$sortie" ] && [ -e "$sortie" ]; then
   fichiers=("${fichiers[@]}")
 fi
 
-resultat=$(awk -v titre="$titre" -f "$(dirname "${BASH_SOURCE[0]}")/extraction.awk" "${fichiers[@]}")
+resultat=$(gawk -v titre="$titre" -f "$(dirname "${BASH_SOURCE[0]}")/extraction.awk" "${fichiers[@]}")
 
 if [ -n "$sortie" ]; then
   printf '%s\n' "$resultat" > "$sortie"

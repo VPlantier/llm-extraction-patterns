@@ -101,7 +101,8 @@ précise sur un intervalle étroit autour de n, dans une nouvelle série. En ref
 les notes de départ sont le fichier qui précède la première tranche : `000.md`
 sans `-d`, `011.md` avec `-d 12`. S'il existe, il est utilisé tel quel. On peut
 donc l'écrire ou le corriger à la main avant de lancer le script. Sinon, il est
-créé vide.
+créé vide. Les notes de départ ne font pas partie de la fusion de l'intervalle,
+qui ne retient que ce que disent ses tranches (voir « Fusion »).
 
 Reprendre la main entre deux passages, plutôt que d'enchaîner automatiquement les
 résultats du modèle, évite d'accumuler ses hallucinations.
@@ -112,7 +113,7 @@ résultats du modèle, évite d'accumuler ses hallucinations.
 
 ```bash
 ./decouper.sh -t 300 exemples/debats.md travail-debats
-refine/refine.sh fr travail-debats temperature "Quels sujets sont débattus ? Pour chaque sujet, indique la température du débat entre 0° (calme) et 100° (très houleux)."
+refine/refine.sh fr travail-debats temperature "Quels sujets sont débattus ? Pour chaque sujet, donne la VARIABLE TEMPERATURE du débat, entre 0° (calme) et 100° (très houleux)."
 premier-dernier/premier-dernier.sh fr travail-debats nourriture "un mot qui désigne une forme de nourriture ou d'aliment"
 # Puis, sur la séance du 13 mars (tranches 3 et 4) seulement, avec des notes de
 # départ écrites à la main dans travail-debats/fonciere/002.md :
@@ -126,11 +127,34 @@ Les agents refine et map-reduce produisent un titre suivi d'une liste, une ligne
 ```
 # Sujets débattus et température
 
-* **Réforme de la contribution foncière** distinction entre sols productifs et non productifs (Température : 50°)
+* **Réforme de la contribution foncière** distinction entre sols productifs et non productifs (EXTRAIT: 3; TEMPERATURE: 50°)
 ```
 
-La partie entre parenthèses ne contient que les données que la question
-demande explicitement pour chaque élément. Sans demande de ce type, elle est absente.
+La parenthèse contient les VARIABLES de l'élément, sous la forme `NOM: valeur`,
+séparées par `;` :
+- `EXTRAIT` (`EXCERPT` en anglais), toujours présente : le numéro de la tranche où
+  la ligne a été écrite ou, en refine, mise à jour pour la dernière fois ;
+- puis les VARIABLES que la question demande pour chaque élément, chacune avec
+  sa valeur dans cette tranche seulement. Nomme-les en MAJUSCULES dans la question
+  (`TEMPERATURE`) : le modèle reprend ce nom, et les majuscules lui signalent
+  les éléments qui structurent le message.
+
+Le message envoyé au modèle commence par la section `=== CONSTANTES ===`, une
+par ligne (`NOM=valeur`) : `EXTRAIT=<n>`, et en refine, quand il le faut,
+`LIGNES_MAX=<m>` (voir ci-dessous).
+
+### Longueur des notes en refine
+
+Le modèle ajoute les nouveaux éléments à la fin des notes. Quand les notes
+précédentes atteignent `LIGNES_SEUIL` (70 %) de la limite, le script ajoute la
+constante `LIGNES_MAX` ; le modèle ajoute alors d'abord tous les nouveaux éléments,
+puis supprime au besoin les plus anciennes lignes, au début, sauf celles qu'il vient
+de mettre à jour. La fusion conserve les lignes supprimées. Le reste du temps, la
+constante est absente, pour ne pas inciter le modèle à remplir l'espace.
+
+La limite est calculée d'après les notes précédentes : coût moyen d'une ligne en
+tokens (caractères / `CAR_PAR_TOKEN` / lignes), et place disponible
+`LIGNES_PART` × `num_predict` (80 %).
 
 ## Fusion : `fusion.sh`
 
@@ -139,11 +163,28 @@ demande explicitement pour chaque élément. Sans demande de ce type, elle est a
 ```
 
 Le script lit les fichiers dans l'ordre et ignore les titres et le texte libre.
-Il garde chaque élément de liste dans l'ordre de première apparition et ignore
-une ligne identique déjà vue. Les espaces et la puce `*`/`-` sont normalisés.
-Le titre retenu est le plus fréquent, sauf si `-t` en impose un.
+Il part du principe que le modèle ne se trompe pas de numéro : dans un fichier
+`NNN.md`, il ne retient que les lignes dont `EXTRAIT` vaut NNN. En refine, les
+autres sont des lignes recopiées d'une tranche précédente ; une ligne avec un
+autre numéro est une erreur, ignorée elle aussi. Le nombre de lignes ignorées
+est affiché. Un fichier dont le nom n'est pas un numéro est lu en entier.
 
-- En refine, il est lancé automatiquement sur les notes de l'intervalle, notes de départ comprises (`fusion_<de>-<à>.md`). Il récupère ainsi les éléments que le modèle a perdus ou modifiés en route.
+Un élément est identifié par son idée générale en gras. Ses précisions
+différentes sont mises à la suite, séparées par « / », et ses VARIABLES sont
+réunies dans l'ordre des fichiers : `EXTRAIT` en plages de numéros, les autres
+en série de valeurs.
+
+```
+003.md : * **Rachat des droits féodaux** modalités (EXTRAIT: 3; TEMPERATURE: 20°)
+004.md : * **Rachat des droits féodaux** modalités (EXTRAIT: 3; TEMPERATURE: 20°)   ignorée
+005.md : * **Rachat des droits féodaux** modalités (EXTRAIT: 5; TEMPERATURE: 50°)
+fusion : * **Rachat des droits féodaux** modalités (EXTRAIT: 1-3, 5; TEMPERATURE: 10°, 10°, 20°, 50°)
+```
+
+Les espaces et la puce `*`/`-` sont normalisés. Le titre retenu est le plus
+fréquent, sauf si `-t` en impose un.
+
+- En refine, il est lancé automatiquement sur les notes des tranches de l'intervalle (`fusion_<de>-<à>.md`). Il récupère ainsi les lignes que le modèle a supprimées ou modifiées en route.
 - En map-reduce, il constitue l'étape *reduce* (`final_<de>-<à>.md`).
 
 ## Garantie de la taille du contexte
@@ -156,7 +197,7 @@ max_car = (num_ctx − k × num_predict − système − texte fixe − MARGE_TO
 ```
 
 - `num_ctx`, `num_predict` et le prompt système sont lus dans le modèle (`ollama show`).
-- Le texte fixe est le prompt produit par `prompt_complet` (`lib/commun.sh`) sans extrait ni notes, avec un index fictif de 5 chiffres : section `=== VARIABLE ===` / `index=<n>` (numéro de la tranche, 43 pour `043.md`) en tête, titres de sections, question et consigne. Au découpage, la question n'est pas encore connue : on compte `QUESTION_MAX` caractères pour elle, plus 500 pour le reste.
+- Le texte fixe est le prompt produit par `prompt_complet` (`lib/commun.sh`) sans extrait ni notes, avec des constantes fictives de 5 chiffres : section `=== CONSTANTES ===` (`EXTRAIT=<n>`, numéro de la tranche, 43 pour `043.md` ; en refine, `LIGNES_MAX=<m>`) en tête, titres de sections, question et consigne. Au découpage, la question n'est pas encore connue : on compte `QUESTION_MAX` caractères pour elle, plus 500 pour le reste.
 - `k = 1` (réservation pour la réponse). En refine, `k = 2` : les notes relues sont une réponse précédente, donc bornées par `num_predict`.
 - `CAR_PAR_TOKEN` vaut 2,5 par défaut, un ratio prudent : on mesure environ 4,3 caractères par token sur du français avec gemma4.
 
@@ -205,6 +246,8 @@ tableaux, URL, code...).
 | `MARGE_TOKENS` | 256 | réserve pour le gabarit de conversation |
 | `RATIO_MAX` | 8 | ratio caractères/token au-delà duquel la réponse est rejetée (prompt tronqué) |
 | `CIBLE_CTX` | 0.35 | part maximale de `num_ctx` occupée par l'extrait (entre 0 et 1) |
+| `LIGNES_PART` | 0.8 | refine : part de `num_predict` que les notes peuvent occuper |
+| `LIGNES_SEUIL` | 0.7 | refine : `LIGNES_MAX` n'est donnée qu'à partir de cette part de la limite |
 | `TEMP_MAX` | 90 | température (°C) déclenchant une pause |
 | `PAUSE_MAX` | 600 | durée maximale (s) d'une pause pour température, avant arrêt |
 | `OLLAMA_URL` | `http://127.0.0.1:11434` | adresse du serveur ollama |
@@ -226,7 +269,7 @@ s'arrête alors, et il faut redécouper avec une taille plus petite.
 
 ```
 decouper.sh          découpage d'un document dans un dossier de travail
-fusion.sh            fusion sans doublons (refine et map-reduce)
+fusion.sh            fusion des VARIABLES par élément (refine et map-reduce)
 lib/commun.sh        découpage, séries, budget de contexte, batterie, température, appel ollama
 refine/              refine.sh, refine-fr.Modelfile, refine-en.Modelfile
 map-reduce/          map-reduce.sh, map-reduce-fr.Modelfile, map-reduce-en.Modelfile

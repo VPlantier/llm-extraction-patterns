@@ -15,7 +15,7 @@ ici="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$ici/lib/commun.sh"
 
 # Caractères prévus pour le texte fixe du prompt hors question : section
-# VARIABLE, titres de sections, consigne. Le plus long (refine) en fait
+# CONSTANTES, titres de sections, consigne. Le plus long (refine) en fait
 # environ 200.
 TEXTE_FIXE_CAR=500
 

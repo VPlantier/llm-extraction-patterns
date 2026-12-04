@@ -41,9 +41,9 @@ critere="$4"
 modele="premier-dernier-$langue"
 
 case "$langue" in
-  fr) t_extrait="EXTRAIT"; t_critere="CRITÈRE"
+  fr) t_constantes="CONSTANTES"; t_extrait="EXTRAIT"; t_critere="CRITÈRE"
       consigne="Liste maintenant, dans leur ordre d'apparition, tous les éléments de cet extrait qui satisfont le critère, ou réponds AUCUN." ;;
-  en) t_extrait="EXCERPT"; t_critere="CRITERION"
+  en) t_constantes="CONSTANTS"; t_extrait="EXCERPT"; t_critere="CRITERION"
       consigne="Now list, in order of appearance, every item of this excerpt that meets the criterion, or reply NONE." ;;
   *)  erreur "Langue invalide : $langue (fr ou en)" ;;
 esac
@@ -51,9 +51,10 @@ verifier_modele "$modele" "$ici/$modele.Modelfile"
 etat_materiel
 preparer_serie "$travail" "$nom" "$(printf 'mode=premier-dernier\nlangue=%s\ncritere=%s' "$langue" "$critere")" "$de" "$a"
 
-# Prompt de la tranche : prompt index extrait.
+# Prompt de la tranche : prompt numéro extrait. La constante porte le nom
+# de la section de l'extrait (EXTRAIT=<n>).
 prompt() {
-  prompt_complet "$1" "$consigne" "$t_extrait" "$2" "$t_critere" <(printf '%s\n' "$critere")
+  prompt_complet "$t_constantes" "$t_extrait=$1" "$consigne" "$t_extrait" "$2" "$t_critere" <(printf '%s\n' "$critere")
 }
 # Texte fixe (hors extrait).
 verifier_tranches "$modele" "$(prompt "$INDEX_BUDGET" /dev/null | wc -m)" 1

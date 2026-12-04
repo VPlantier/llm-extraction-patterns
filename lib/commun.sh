@@ -56,28 +56,30 @@ indice_tranche() {
   echo $((10#$b))
 }
 
-# Index fictif utilisé pour estimer le texte fixe : au moins aussi long que
-# tout index réel.
+# Numéro fictif utilisé pour estimer le texte fixe : au moins aussi long que
+# tout numéro réel (d'extrait ou de lignes).
 INDEX_BUDGET=99999
 
 # Écrit sur la sortie standard le prompt complet envoyé au modèle. La section
-# VARIABLE, secondaire, vient en tête ; viennent ensuite les sections données
-# puis la consigne :
-#   === VARIABLE ===
-#   index=<index>
+# des CONSTANTES (une par ligne, NOM=valeur : le numéro de l'extrait, et en
+# refine, si besoin, le nombre maximal de lignes) vient en tête ; viennent
+# ensuite les sections données puis la consigne :
+#   === CONSTANTES ===
+#   EXTRAIT=<n>
 #
 #   === <titre> ===
 #   <contenu du fichier>
 #   (...)
 #   <consigne>
-# Usage : prompt_complet index consigne titre1 fichier1 [titre2 fichier2...]
+# Usage : prompt_complet titre_constantes constantes consigne titre1 fichier1 [titre2 fichier2...]
 # Un texte (la question...) se passe par substitution : <(printf '%s\n' "$texte").
-# Pour le budget, appeler avec INDEX_BUDGET et /dev/null à la place des
-# contenus variables (extrait, notes) : on obtient exactement le texte fixe.
+# Pour le budget, appeler avec INDEX_BUDGET pour chaque constante numérique
+# et /dev/null à la place des contenus variables (extrait, notes) : on obtient
+# exactement le texte fixe.
 prompt_complet() {
-  local index="$1" consigne="$2"
-  shift 2
-  printf '=== VARIABLE ===\nindex=%s\n\n' "$index"
+  local t_constantes="$1" constantes="$2" consigne="$3"
+  shift 3
+  printf '=== %s ===\n%s\n\n' "$t_constantes" "$constantes"
   while [ $# -ge 2 ]; do
     printf '=== %s ===\n' "$1"
     cat "$2"
@@ -91,7 +93,7 @@ prompt_complet() {
 # convertis en caractères avec CAR_PAR_TOKEN.
 # 1. Limite dure, pour que le prompt complet tienne dans le contexte :
 #      num_ctx - k * num_predict - système - texte fixe - marge
-#    texte fixe = sortie de prompt_complet sans extrait ni notes (index compris),
+#    texte fixe = sortie de prompt_complet sans extrait ni notes (constantes comprises),
 #    passé en nombre de caractères.
 #    k = nombre de blocs de taille num_predict à réserver : 1 pour la réponse,
 #    2 en refine (les notes relues sont une réponse précédente, donc bornées par
@@ -436,7 +438,7 @@ verifier_ratio() {
 # contrôle peut alors manquer un dépassement (à vérifier, voir TESTS-A-FAIRE.md).
 #
 # Si DEBUG_DOSSIER est défini, chaque appel y laisse trois fichiers, préfixés
-# par la date, le modèle et le numéro de tranche (lu dans « index=<n> ») :
+# par la date, le modèle et le numéro de tranche (lu dans « EXTRAIT=<n> ») :
 #   .requete.json  requête envoyée (rejouable avec curl --data-binary @fichier)
 #   .prompt.txt    texte du message, lisible
 #   .reponse.json  réponse complète d'ollama, même si l'appel est rejeté
@@ -450,7 +452,7 @@ appeler_modele() {
     erreur "Impossible de construire la requête JSON."
   if [ -n "${DEBUG_DOSSIER:-}" ]; then
     mkdir -p "$DEBUG_DOSSIER"
-    index=$(jq -r '.messages[0].content' <<< "$requete" | sed -n 's/^index=\([0-9][0-9]*\)$/\1/p' | head -n 1)
+    index=$(jq -r '.messages[0].content' <<< "$requete" | sed -nE 's/^(EXTRAIT|EXCERPT)=([0-9]+)$/\2/p' | head -n 1)
     base="$DEBUG_DOSSIER/$(date '+%Y%m%d-%H%M%S')-$BASHPID-$modele-tranche${index:-x}"
     printf '%s\n' "$requete" > "$base.requete.json"
     jq -r '.messages[0].content' <<< "$requete" > "$base.prompt.txt"
