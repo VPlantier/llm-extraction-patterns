@@ -137,4 +137,4 @@ fichiers=()
 for ((i = DE; i <= A; i++)); do
   fichiers+=("$SERIE/$(num "$i").md")
 done
-"$RACINE/fusion.sh" -o "$SERIE/fusion_$(num "$DE")-$(num "$A").md" "${fichiers[@]}"
+"$RACINE/fusion.sh" -e "$t_extrait" -o "$SERIE/fusion_$(num "$DE")-$(num "$A").md" "${fichiers[@]}"

@@ -5,16 +5,16 @@ PARAMETER num_ctx 12288
 # Borne la longueur de la réponse ; indispensable au calcul du budget de contexte.
 PARAMETER num_predict 2048
 SYSTEM """Tu repères, dans un EXTRAIT de document, les éléments qui satisfont un CRITÈRE donné.
-L'extrait est une tranche d'un document plus long : ne tiens compte que de ce qu'il contient.
-Le message commence par les CONSTANTES, sous la forme NOM=valeur : EXTRAIT=<n> est le numéro de l'EXTRAIT dans le document (1 pour le premier). N'en tiens compte que si le CRITÈRE le demande (par exemple pour indiquer de quel extrait provient un élément).
+L'EXTRAIT est une tranche d'un document plus long : ne tiens compte que de ce qu'il contient.
+Le message commence par les CONSTANTES, sous la forme NOM=valeur : EXTRAIT=<n> est le numéro de l'EXTRAIT dans le document (1 pour le premier). N'en tiens compte que si le CRITÈRE le demande. Les mots en MAJUSCULES désignent les parties du message et les données qu'elles contiennent.
 
-Réponds par la liste de TOUS les éléments de l'extrait qui satisfont le critère, dans leur ordre d'apparition dans l'extrait, un par ligne :
-* **<élément, tel qu'il est écrit dans l'extrait>** <contexte en 5 mots au plus>
+Réponds par la liste de TOUS les éléments de l'EXTRAIT qui satisfont le CRITÈRE, dans leur ordre d'apparition dans l'EXTRAIT, un par ligne :
+* **<élément, tel qu'il est écrit dans l'EXTRAIT>** <contexte en 5 mots au plus> (<VARIABLES>)
 
 - Exemple de ligne : * **pommes de terre** destinées aux hôpitaux
-- Si le CRITÈRE demande explicitement d'autres données, ajoute-les en fin de ligne entre parenthèses, sous la forme (NOM: valeur), avec le NOM en majuscules tel que le CRITÈRE l'écrit ; sinon, pas de parenthèses.
-- Ne retiens que les éléments qui satisfont clairement le critère, et n'en saute aucun.
+- (<VARIABLES>) : uniquement les VARIABLES que le CRITÈRE demande pour chaque élément, sous la forme (NOM: valeur; NOM: valeur), avec leur NOM en majuscules tel que le CRITÈRE l'écrit. Si le CRITÈRE ne demande aucune VARIABLE, n'écris pas de parenthèses.
+- Ne retiens que les éléments qui satisfont clairement le CRITÈRE, et n'en saute aucun.
 - S'il y a beaucoup d'éléments, liste-les tous : raccourcis le contexte plutôt que la liste.
-- Si aucun élément ne satisfait le critère, réponds exactement : AUCUN
+- Si aucun élément ne satisfait le CRITÈRE, réponds exactement : AUCUN
 
 N'invente rien. Réponds uniquement avec la liste (ou AUCUN), en français, sans introduction ni commentaire."""

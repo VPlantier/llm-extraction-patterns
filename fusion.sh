@@ -13,16 +13,19 @@
 set -euo pipefail
 
 usage() {
-  echo "Usage : $0 [-t titre] [-o sortie.md] (dossier | fichier1.md fichier2.md ...)" >&2
+  echo "Usage : $0 [-t titre] [-o sortie.md] [-e nom] (dossier | fichier1.md fichier2.md ...)" >&2
+  echo "  -e nom  nom de la variable du numéro d'extrait (défaut EXTRAIT ; EXCERPT en anglais)" >&2
   exit 1
 }
 
 titre=""
 sortie=""
-while getopts "t:o:h" opt; do
+nom_ext="EXTRAIT"
+while getopts "t:o:e:h" opt; do
   case "$opt" in
     t) titre="$OPTARG" ;;
     o) sortie="$OPTARG" ;;
+    e) nom_ext="$OPTARG" ;;
     *) usage ;;
   esac
 done
@@ -43,7 +46,7 @@ if [ -n "$sortie" ] && [ -e "$sortie" ]; then
   fichiers=("${fichiers[@]}")
 fi
 
-resultat=$(gawk -v titre="$titre" -f "$(dirname "${BASH_SOURCE[0]}")/extraction.awk" "${fichiers[@]}")
+resultat=$(gawk -v titre="$titre" -v nom_ext="$nom_ext" -f "$(dirname "${BASH_SOURCE[0]}")/extraction.awk" "${fichiers[@]}")
 
 if [ -n "$sortie" ]; then
   printf '%s\n' "$resultat" > "$sortie"

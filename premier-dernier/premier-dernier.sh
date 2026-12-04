@@ -83,6 +83,18 @@ elements() {
   sed -nE 's/^[[:space:]]*[*-][[:space:]]+([^[:space:]].*)$/* \1/p' "$res" | sed -E 's/[[:space:]]+$//'
 }
 
+# Ajoute le numéro de tranche en tête des VARIABLES d'une ligne :
+# « * **x** y » -> « * **x** y (EXTRAIT: 3) »,
+# « * **x** y (NOM: v) » -> « * **x** y (EXTRAIT: 3; NOM: v) ».
+# Usage : marquer ligne numéro
+marquer() {
+  if [[ "$1" =~ ^(.*)\(([^()]*)\)$ ]]; then
+    printf '%s(%s: %s; %s)\n' "${BASH_REMATCH[1]}" "$t_extrait" "$2" "${BASH_REMATCH[2]}"
+  else
+    printf '%s (%s: %s)\n' "$1" "$t_extrait" "$2"
+  fi
+}
+
 final="$SERIE/final_$(num "$DE")-$(num "$A").md"
 premier=""; idx=-1
 for ((k = 0; k < nb; k++)); do
@@ -96,13 +108,16 @@ if [ "$idx" -lt 0 ]; then
   exit 3
 fi
 
-dernier=""
+dernier=""; idx_d=$idx
 for ((k = nb - 1; k >= idx; k--)); do
   liste=$(elements "${TRANCHES[k]}")
   dernier=$(tail -n 1 <<< "$liste")
-  [ -n "$dernier" ] && break
+  if [ -n "$dernier" ]; then idx_d=$k; break; fi
 done
 
-printf '%s\n%s\n' "$premier" "$dernier" > "$final"
-echo "Premier (tranche $(indice_tranche "${TRANCHES[idx]}")) et dernier : $final" >&2
+{
+  marquer "$premier" "$(indice_tranche "${TRANCHES[idx]}")"
+  marquer "$dernier" "$(indice_tranche "${TRANCHES[idx_d]}")"
+} > "$final"
+echo "Premier et dernier : $final" >&2
 cat "$final"

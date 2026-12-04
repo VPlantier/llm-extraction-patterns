@@ -37,7 +37,7 @@ intervalle de tranches.
 | 7 | Découpage unique dans un dossier de travail (`decouper.sh`), une série de résultats par question, intervalle de tranches (`-d`/`-a`), notes de départ écrites à la main en refine | **écrit, non testé** |
 | 8 | `DEBUG_DOSSIER` : chaque appel enregistre sa requête (rejouable avec `curl`), le prompt lisible et la réponse brute d'ollama, pour pouvoir tester sans lire le code | **écrit, non testé** |
 | 9 | Section `CONSTANTES` (`EXTRAIT=<n>`, et en refine `LIGNES_MAX=<m>` seulement au-delà de `LIGNES_SEUIL` de la limite) ; parenthèse renommée `VARIABLES`, toujours présente, `EXTRAIT: <n>` en tête, valeurs de la tranche courante seulement ; noms en majuscules ; en refine, la précision d'un élément qui réapparaît peut être réécrite | **testé sur `travail-debats`** (séries `v3c-*`, `v3-lmax-*`) : format respecté ; `LIGNES_MAX` respecté à la tranche 2, pas à la tranche 4 (3 lignes pour 2) |
-| 10 | Fusion : dans `NNN.md`, seules les lignes `EXTRAIT: NNN` comptent ; élément identifié par son idée en gras, précisions différentes à la suite (« / ») ; `EXTRAIT` en plages, autres VARIABLES en série ; notes de départ hors de la fusion refine | **testé sur fichiers simulés** |
+| 10 | Fusion : dans `NNN.md`, seules les lignes `EXTRAIT: NNN` comptent (une ligne sans `EXTRAIT` compte pour NNN : map-reduce) ; élément identifié par son idée en gras, précisions différentes à la suite (« / ») ; `EXTRAIT` en plages, autres VARIABLES en série ; notes de départ hors de la fusion refine | **testé sur fichiers simulés** |
 
 Pour 9 : recréer les modèles (`ollama create`), puis vérifier sur `travail-debats` avec
 `prompt-temperature-v3.txt` que chaque ligne porte `EXTRAIT`, que les lignes non

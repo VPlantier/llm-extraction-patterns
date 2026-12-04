@@ -127,8 +127,10 @@ The refine and map-reduce agents produce a title followed by a list, one line pe
 
 The parenthesis holds the item's VARIABLES, written as `NAME: value`, separated
 by `;`:
-- `EXCERPT` (`EXTRAIT` in French), always present: the number of the slice where
-  the line was written or, in refine, last updated;
+- `EXCERPT` (`EXTRAIT` in French): the number of the slice where the line was
+  written or, in refine, last updated. In refine, the model always writes it. In
+  map-reduce, it does not: the merge adds it, since each file only comes from its
+  slice. In first-last, the script adds it to both lines of the final result;
 - then the VARIABLES the question asks for each item, each with its value in that
   slice only. Name them in CAPITALS in the question (`TEMPERATURE`): the model
   reuses the name, and capitals tell it which words structure the message.
@@ -153,12 +155,14 @@ The limit is computed from the previous notes: average cost of a line in tokens
 ## Merging: `fusion.sh`
 
 ```bash
-./fusion.sh [-t title] [-o output.md] (directory | file1.md file2.md ...)
+./fusion.sh [-t title] [-o output.md] [-e name] (directory | file1.md file2.md ...)
 ```
 
 The script reads the files in order and ignores titles and free text.
 It assumes the model does not get the number wrong: in a file `NNN.md`, it only
-keeps lines whose `EXCERPT` is NNN. In refine, the others are lines copied from an
+keeps lines whose `EXCERPT` is NNN; a line without `EXCERPT` counts as NNN
+(map-reduce). `-e` gives the name of that variable (`EXTRAIT` by default,
+`EXCERPT` in English). In refine, the others are lines copied from an
 earlier slice; a line with another number is a mistake, ignored as well. The number
 of ignored lines is printed. A file whose name is not a number is read whole.
 

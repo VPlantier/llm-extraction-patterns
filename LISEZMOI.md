@@ -132,8 +132,11 @@ Les agents refine et map-reduce produisent un titre suivi d'une liste, une ligne
 
 La parenthèse contient les VARIABLES de l'élément, sous la forme `NOM: valeur`,
 séparées par `;` :
-- `EXTRAIT` (`EXCERPT` en anglais), toujours présente : le numéro de la tranche où
-  la ligne a été écrite ou, en refine, mise à jour pour la dernière fois ;
+- `EXTRAIT` (`EXCERPT` en anglais) : le numéro de la tranche où la ligne a été
+  écrite ou, en refine, mise à jour pour la dernière fois. En refine, le modèle
+  l'écrit toujours. En map-reduce, il ne l'écrit pas : la fusion l'ajoute, chaque
+  fichier ne venant que de sa tranche. En premier-dernier, le script l'ajoute aux
+  deux lignes du résultat final ;
 - puis les VARIABLES que la question demande pour chaque élément, chacune avec
   sa valeur dans cette tranche seulement. Nomme-les en MAJUSCULES dans la question
   (`TEMPERATURE`) : le modèle reprend ce nom, et les majuscules lui signalent
@@ -159,12 +162,14 @@ tokens (caractères / `CAR_PAR_TOKEN` / lignes), et place disponible
 ## Fusion : `fusion.sh`
 
 ```bash
-./fusion.sh [-t titre] [-o sortie.md] (dossier | fichier1.md fichier2.md ...)
+./fusion.sh [-t titre] [-o sortie.md] [-e nom] (dossier | fichier1.md fichier2.md ...)
 ```
 
 Le script lit les fichiers dans l'ordre et ignore les titres et le texte libre.
 Il part du principe que le modèle ne se trompe pas de numéro : dans un fichier
-`NNN.md`, il ne retient que les lignes dont `EXTRAIT` vaut NNN. En refine, les
+`NNN.md`, il ne retient que les lignes dont `EXTRAIT` vaut NNN ; une ligne sans
+`EXTRAIT` compte pour NNN (map-reduce). `-e` donne le nom de cette variable
+(`EXTRAIT` par défaut, `EXCERPT` en anglais). En refine, les
 autres sont des lignes recopiées d'une tranche précédente ; une ligne avec un
 autre numéro est une erreur, ignorée elle aussi. Le nombre de lignes ignorées
 est affiché. Un fichier dont le nom n'est pas un numéro est lu en entier.

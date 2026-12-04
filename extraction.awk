@@ -10,7 +10,10 @@
 # Principe : on suppose que le modèle ne se trompe pas de numéro. Dans un
 # fichier NNN.md, seules les lignes dont EXTRAIT vaut NNN sont retenues ; les
 # autres sont des lignes recopiées d'une tranche précédente (ou des erreurs) :
-# elles sont ignorées. Un fichier dont le nom n'est pas un numéro (fusion faite
+# elles sont ignorées. Une ligne sans EXTRAIT compte pour la tranche NNN : en
+# map-reduce, le modèle n'écrit pas EXTRAIT, chaque fichier ne venant que de
+# sa tranche. Le nom de la variable ajoutée est donné par -v nom_ext=...
+# (EXTRAIT par défaut). Un fichier dont le nom n'est pas un numéro (fusion faite
 # à la main) est lu en entier, avec EXTRAIT tel qu'il est écrit (« 1-4, 9 »).
 #
 # Un élément est identifié par son idée générale en gras (**...**), ou, sans
@@ -95,8 +98,10 @@ FNR == 1 {
 			}
 		}
 	}
-	# Dans NNN.md, seules les lignes de la tranche NNN comptent.
-	if (numero != "" && (ext == "" || ext + 0 != numero || ext !~ /^[0-9]+$/)) {
+	# Dans NNN.md, seules les lignes de la tranche NNN comptent ; une ligne
+	# sans EXTRAIT en fait partie.
+	if (numero != "" && ext == "") ext = numero
+	if (numero != "" && (ext + 0 != numero || ext !~ /^[0-9]+$/)) {
 		ignorees++
 		next
 	}
@@ -126,6 +131,8 @@ FNR == 1 {
 		}
 	}
 }
+
+BEGIN { if (nom_ext == "") nom_ext = "EXTRAIT" }
 
 END {
 	if (titre == "") {

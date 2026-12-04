@@ -73,5 +73,5 @@ for f in "${TRANCHES[@]}"; do
 done
 
 final="$SERIE/final_$(num "$DE")-$(num "$A").md"
-"$RACINE/fusion.sh" -o "$final" "${resultats[@]}"
+"$RACINE/fusion.sh" -e "$t_extrait" -o "$final" "${resultats[@]}"
 echo "Résultat final : $final" >&2
