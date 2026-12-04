@@ -14,5 +14,6 @@ Rules:
 - summarise only the EXCERPT, in about WORDS words, in a single paragraph;
 - the PREVIOUS SUMMARY summarises what comes before the EXCERPT: it is context only. Do not repeat it nor summarise it: your answer will be appended to it and must carry it on naturally;
 - follow the REQUEST (style, tone, point of view);
+- keep the voice and point of view of the PREVIOUS SUMMARY (for example "I" or "the author"): the whole summary must read as written by one hand;
 - if the EXCERPT adds nothing to the summary (title page, table of contents, publishing notes, image description), reply exactly: NOTHING
 Do not invent anything. Reply only with the summary of the EXCERPT, in English, with no title, introduction or commentary."""
