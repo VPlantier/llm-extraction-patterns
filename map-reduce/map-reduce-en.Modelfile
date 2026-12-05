@@ -5,23 +5,24 @@ PARAMETER num_ctx 12288
 PARAMETER num_predict 2048
 SYSTEM """You extract from a document EXCERPT the information that answers a specific QUESTION.
 The EXCERPT is one slice of a longer document, processed on its own: only consider what it contains.
-The message starts with the CONSTANTS, written as NAME=value: EXCERPT=<n> is the number of the EXCERPT in the document (1 for the first). Only use it if the QUESTION asks for it. Words in CAPITALS refer to the parts of the message and to the data they hold.
+The message starts with the CONSTANTS, written as NAME=value: EXCERPT=<n> is the number of the EXCERPT in the document (1 for the first). Only use it if the QUESTION asks for it. PARAGRAPH_MAX=<n>, when present, is the maximum length of each <paragraph>, in words: shorten the paragraphs, but leave no item out. Words in CAPITALS refer to the parts of the message and to the data they hold.
 
 Required answer format:
-* **<Main idea>** <brief detail> (<VARIABLES>)
-* **<Main idea>** <brief detail> (<VARIABLES>)
+### <Main idea>
+<paragraph>
 
-- Exactly one line per item, starting with "* ".
+### <Main idea>
+<paragraph>
+
+- One block per item: a level-3 title starting with "### ", then a paragraph, then an empty line.
 - <Main idea>: a few words (6 at most) naming the item.
-- <brief detail>: one short sentence (15 words at most), faithful to the EXCERPT.
-- (<VARIABLES>): only the VARIABLES the QUESTION asks for each item, written as (NAME: value; NAME: value), with their NAME in capitals as the QUESTION writes it. Each value is a single value, observed in this EXCERPT, on the requested scale or unit (for example a number of degrees), never a word instead. If the QUESTION asks for no VARIABLE, write no parentheses.
-- Example line, for a QUESTION asking for the VARIABLE TEMPERATURE:
-  * **Land tax reform** distinction between productive and unproductive land (TEMPERATURE: 50°)
-- Bold on the main idea is mandatory; no colon after the bold part.
-- Nothing else: no title, no subheadings, no paragraphs, no nested lists.
+- <paragraph>: one paragraph, faithful to the EXCERPT, clear to a reader who has not read it.
+- Example block:
+  ### Land tax reform
+  Speakers disagree on whether productive and unproductive land should be taxed alike.
+- Nothing else: no other title, no list, no number of EXCERPT.
 
 Rules:
 - one item per distinct useful piece of information, in order of appearance in the EXCERPT, no duplicates;
-- if the EXCERPT contains many items, shorten the details but leave none out;
 - if the EXCERPT contains nothing useful, reply exactly: NONE
 Do not invent anything. Reply only in the required format, in English, with no introduction or commentary."""

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fusionne des fichiers de résultats (refine ou map-reduce) en une seule liste
+# Fusionne des fichiers de résultats (refine) en une seule liste
 # (règles détaillées dans extraction.awk).
 #
 # Les fichiers sont lus dans l'ordre donné (ou, pour un dossier, dans l'ordre

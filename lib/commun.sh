@@ -426,7 +426,8 @@ verifier_ratio() {
 #     dépassent pendant l'écriture (shift: false) : sans ces deux champs,
 #     ollama tronque le prompt à num_ctx/2 ou oublie le début du contexte,
 #     sans le signaler ;
-#   - la réponse a été coupée par num_predict (done_reason = length) ;
+#   - la réponse a été coupée par num_predict (done_reason = length) : code 2,
+#     pour que l'appelant puisse relancer en demandant une réponse plus courte ;
 #   - prompt + num_predict dépasse num_ctx : le budget estimé était faux et
 #     ollama a pu tronquer le prompt ou décaler le contexte ;
 #   - le ratio caractères/token dépasse RATIO_MAX (troncature, contrôle de
@@ -481,7 +482,8 @@ appeler_modele() {
     erreur "Prompt tronqué par ollama ($n_prompt tokens lus) : redécoupe le document avec des tranches plus petites (decouper.sh -t). Rien n'est enregistré pour cette tranche."
 
   if [ "$raison" = "length" ]; then
-    erreur "Réponse coupée par num_predict ($n_reponse tokens) : augmente num_predict, ou redécoupe le document avec des tranches plus petites (decouper.sh -t). Rien n'est enregistré pour cette tranche."
+    echo "Réponse coupée par num_predict ($n_reponse tokens) : augmente num_predict, ou redécoupe le document avec des tranches plus petites (decouper.sh -t). Rien n'est enregistré pour cette tranche." >&2
+    exit 2
   fi
   if [ $((n_prompt + num_predict)) -gt "$num_ctx" ]; then
     erreur "Prompt de $n_prompt tokens + num_predict $num_predict > num_ctx $num_ctx : le prompt a pu être tronqué. Réduis CAR_PAR_TOKEN et redécoupe le document. Rien n'est enregistré pour cette tranche."

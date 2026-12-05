@@ -9,7 +9,7 @@ l'un des quatre modes ci-dessous.
 | Mode | Dossier | Principe | Résultat (dans `travail/<série>/`) |
 |------|---------|----------|----------|
 | refine | `refine/` | Chaque tranche est lue avec les notes précédentes, que le modèle réécrit. | `NNN.md` (notes après la tranche NNN), `fusion_<de>-<à>.md` |
-| map-reduce | `map-reduce/` | Chaque tranche est traitée isolément, sans renvoyer les résultats précédents, puis les résultats sont fusionnés. | `NNN.md` (réponse pour la tranche NNN), `final_<de>-<à>.md` |
+| map-reduce | `map-reduce/` | Chaque tranche est traitée isolément, sans renvoyer les résultats précédents, puis les réponses sont mises à la suite. | `NNN.md` (réponse pour la tranche NNN), `final_<de>-<à>.md` |
 | premier-dernier | `premier-dernier/` | Trouve le premier et le dernier élément qui satisfont un critère. | `NNN.md` (tranches analysées), `final_<de>-<à>.md` (deux lignes) |
 | resume | `resume/` | Résumé en texte libre, sans format : chaque tranche est résumée et ajoutée au résumé, le résumé précédent pesant plus que la tranche. | `NNN.md` (résumé après la tranche NNN ; le dernier est le résumé final) |
 
@@ -124,7 +124,7 @@ refine/refine.sh -d 3 -a 4 fr travail-debats fonciere "Quelles positions sont ex
 
 ## Format des résultats
 
-Les agents refine et map-reduce produisent une liste, une ligne par élément, sans titre (un modèle à qui l'on demande un titre en ajoute parfois un par élément). En map-reduce, un extrait sans rien d'utile donne `AUCUN`.
+L'agent refine produit une liste, une ligne par élément, sans titre (un modèle à qui l'on demande un titre en ajoute parfois un par élément).
 
 ```
 * **Réforme de la contribution foncière** distinction entre sols productifs et non productifs (EXTRAIT: 3; TEMPERATURE: 50°)
@@ -134,9 +134,8 @@ La parenthèse contient les VARIABLES de l'élément, sous la forme `NOM: valeur
 séparées par `;` :
 - `EXTRAIT` (`EXCERPT` en anglais) : le numéro de la tranche où la ligne a été
   écrite ou, en refine, mise à jour pour la dernière fois. En refine, le modèle
-  l'écrit toujours. En map-reduce, il ne l'écrit pas : la fusion l'ajoute, chaque
-  fichier ne venant que de sa tranche. En premier-dernier, le script l'ajoute aux
-  deux lignes du résultat final ;
+  l'écrit toujours. En premier-dernier, le script l'ajoute aux deux lignes du
+  résultat final ;
 - puis les VARIABLES que la question demande pour chaque élément, chacune avec
   sa valeur dans cette tranche seulement. Nomme-les en MAJUSCULES dans la question
   (`TEMPERATURE`) : le modèle reprend ce nom, et les majuscules lui signalent
@@ -144,6 +143,29 @@ séparées par `;` :
 
 Le message envoyé au modèle commence par la section `=== CONSTANTES ===`, une
 par ligne (`NOM=valeur`) : `EXTRAIT=<n>`.
+
+### Format de map-reduce
+
+L'agent map-reduce produit, pour chaque élément, un titre de niveau 3 suivi d'un
+paragraphe : une liste incite le modèle à être bref, au point de rendre les
+précisions peu claires. Il n'y a pas de VARIABLES : elles servent à la fusion
+par élément, que map-reduce n'utilise pas ; le modèle n'écrit pas non plus le
+numéro de l'extrait. Un extrait sans rien d'utile donne `AUCUN`.
+
+```
+### Réforme de la contribution foncière
+Les orateurs s'opposent sur l'imposition égale des sols productifs et non productifs.
+```
+
+La longueur des paragraphes n'est pas limitée : elle suit la question. Comme en
+resume, si la réponse est coupée par `num_predict`, la tranche est relancée avec
+la constante `PARAGRAPHE_MAX=<n>` (`PARAGRAPH_MAX` en anglais), en mots :
+d'abord `PARAGRAPHE_RELANCE` (100), puis réduite de 20 % à chaque essai, jusqu'à
+`PARAGRAPHE_ESSAIS` (3) relances. Pour plafonner les paragraphes, donner
+`PARAGRAPHE_MOTS` : un paragraphe qui le dépasse de plus de 10 % fait aussi
+relancer la tranche, avec `PARAGRAPHE_MAX` égal à `PARAGRAPHE_MOTS` au premier
+essai. Le script garde la réponse dont le plus long paragraphe est le plus
+court.
 
 ### Longueur des notes en refine
 
@@ -173,7 +195,7 @@ tokens (caractères / `CAR_PAR_TOKEN` / lignes), et place disponible
 Le script lit les fichiers dans l'ordre et ignore les titres et le texte libre.
 Il part du principe que le modèle ne se trompe pas de numéro : dans un fichier
 `NNN.md`, il ne retient que les lignes dont `EXTRAIT` vaut NNN ; une ligne sans
-`EXTRAIT` compte pour NNN (map-reduce). `-e` donne le nom de cette variable
+`EXTRAIT` compte pour NNN. `-e` donne le nom de cette variable
 (`EXTRAIT` par défaut, `EXCERPT` en anglais). En refine, les
 autres sont des lignes recopiées d'une tranche précédente ; une ligne avec un
 autre numéro est une erreur, ignorée elle aussi. Le nombre de lignes ignorées
@@ -195,7 +217,12 @@ Les espaces et la puce `*`/`-` sont normalisés. Le résultat n'a pas de titre :
 les lignes de titre (`#`) sont ignorées.
 
 - En refine, il est lancé automatiquement sur les notes des tranches de l'intervalle (`fusion_<de>-<à>.md`). Il récupère ainsi les lignes que le modèle a supprimées ou modifiées en route.
-- En map-reduce, il constitue l'étape *reduce* (`final_<de>-<à>.md`).
+- map-reduce ne s'en sert pas. Chaque tranche étant traitée isolément, deux
+  tranches ne donnent presque jamais la même idée en gras, et le regroupement
+  par élément n'a rien à réunir (65 lignes en entrée, 65 en sortie sur *The
+  Crisis of Democracy*). L'étape *reduce* (`final_<de>-<à>.md`) met les
+  réponses à la suite, dans l'ordre des tranches, chacune sous un titre
+  `## Extrait n` ; les réponses `AUCUN` sont omises.
 
 ## Garantie de la taille du contexte
 
@@ -310,7 +337,7 @@ demande de réécrire plus court. Il n'a donc qu'une tâche, résumer un texte e
 
 ```
 decouper.sh          découpage d'un document dans un dossier de travail
-fusion.sh            fusion des VARIABLES par élément (refine et map-reduce)
+fusion.sh            fusion des VARIABLES par élément (refine)
 lib/commun.sh        découpage, séries, budget de contexte, batterie, température, appel ollama
 refine/              refine.sh, refine-fr.Modelfile, refine-en.Modelfile
 map-reduce/          map-reduce.sh, map-reduce-fr.Modelfile, map-reduce-en.Modelfile

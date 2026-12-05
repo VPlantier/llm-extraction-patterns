@@ -9,7 +9,7 @@ French documentation: [LISEZMOI.md](LISEZMOI.md). Code comments and messages are
 | Mode | Directory | Principle | Output (in `work/<series>/`) |
 |------|-----------|-----------|--------|
 | refine | `refine/` | Each slice is read together with the previous notes, which the model rewrites. | `NNN.md` (notes after slice NNN), `fusion_<from>-<to>.md` |
-| map-reduce | `map-reduce/` | Each slice is processed on its own, without feeding back earlier results, then the results are merged. | `NNN.md` (answer for slice NNN), `final_<from>-<to>.md` |
+| map-reduce | `map-reduce/` | Each slice is processed on its own, without feeding back earlier results, then the answers are put one after the other. | `NNN.md` (answer for slice NNN), `final_<from>-<to>.md` |
 | first-last (`premier-dernier`) | `premier-dernier/` | Finds the first and last items that meet a criterion. | `NNN.md` (slices analysed), `final_<from>-<to>.md` (two lines) |
 | summary (`resume`) | `resume/` | Free-text summary with no format: each slice is summarised and appended to the summary, the previous summary weighing more than the slice. | `NNN.md` (summary after slice NNN; the last one is the final summary) |
 
@@ -119,7 +119,7 @@ refine/refine.sh -d 3 -a 4 fr travail-debats fonciere "Quelles positions sont ex
 
 ## Output format
 
-The refine and map-reduce agents produce a list, one line per item, with no title (a model asked for a title sometimes adds one per item). In map-reduce, an excerpt with nothing useful gives `NONE`.
+The refine agent produces a list, one line per item, with no title (a model asked for a title sometimes adds one per item).
 
 ```
 * **Land tax reform** distinction between productive and unproductive land (EXCERPT: 3; TEMPERATURE: 50°)
@@ -129,14 +129,35 @@ The parenthesis holds the item's VARIABLES, written as `NAME: value`, separated
 by `;`:
 - `EXCERPT` (`EXTRAIT` in French): the number of the slice where the line was
   written or, in refine, last updated. In refine, the model always writes it. In
-  map-reduce, it does not: the merge adds it, since each file only comes from its
-  slice. In first-last, the script adds it to both lines of the final result;
+  first-last, the script adds it to both lines of the final result;
 - then the VARIABLES the question asks for each item, each with its value in that
   slice only. Name them in CAPITALS in the question (`TEMPERATURE`): the model
   reuses the name, and capitals tell it which words structure the message.
 
 The message sent to the model starts with a `=== CONSTANTS ===` section, one per
 line (`NAME=value`): `EXCERPT=<n>`.
+
+### map-reduce format
+
+The map-reduce agent produces, for each item, a level-3 title followed by a
+paragraph: a list prompts the model to be brief, to the point of making the
+details unclear. There are no VARIABLES: they serve the per-item merge, which
+map-reduce does not use; the model does not write the excerpt number either. An
+excerpt with nothing useful gives `NONE`.
+
+```
+### Land tax reform
+Speakers disagree on whether productive and unproductive land should be taxed alike.
+```
+
+Paragraph length is not limited: it follows the question. As in resume, if the
+answer is cut off by `num_predict`, the slice is run again with the constant
+`PARAGRAPH_MAX=<n>` (`PARAGRAPHE_MAX` in French), in words: first
+`PARAGRAPHE_RELANCE` (100), then reduced by 20 % at each try, up to
+`PARAGRAPHE_ESSAIS` (3) retries. To cap paragraphs, set `PARAGRAPHE_MOTS`: a
+paragraph exceeding it by more than 10 % also makes the slice run again, with
+`PARAGRAPH_MAX` equal to `PARAGRAPHE_MOTS` on the first try. The script keeps
+the answer whose longest paragraph is the shortest.
 
 ### Notes length in refine
 
@@ -164,8 +185,8 @@ The limit is computed from the previous notes: average cost of a line in tokens
 
 The script reads the files in order and ignores titles and free text.
 It assumes the model does not get the number wrong: in a file `NNN.md`, it only
-keeps lines whose `EXCERPT` is NNN; a line without `EXCERPT` counts as NNN
-(map-reduce). `-e` gives the name of that variable (`EXTRAIT` by default,
+keeps lines whose `EXCERPT` is NNN; a line without `EXCERPT` counts as NNN.
+`-e` gives the name of that variable (`EXTRAIT` by default,
 `EXCERPT` in English). In refine, the others are lines copied from an
 earlier slice; a line with another number is a mistake, ignored as well. The number
 of ignored lines is printed. A file whose name is not a number is read whole.
@@ -185,7 +206,11 @@ Whitespace and the `*`/`-` bullet are normalized. The result has no title:
 title lines (`#`) are ignored.
 
 - In refine, it runs automatically over the notes of the range's slices (`fusion_<from>-<to>.md`). This recovers lines the model removed or changed along the way.
-- In map-reduce, it is the *reduce* step (`final_<from>-<to>.md`).
+- map-reduce does not use it. Each slice is processed on its own, so two slices
+  almost never give the same bold main idea, and grouping by item has nothing to
+  gather (65 lines in, 65 lines out on *The Crisis of Democracy*). The *reduce*
+  step (`final_<from>-<to>.md`) puts the answers one after the other, in slice
+  order, each under a `## Excerpt n` title; `NONE` answers are left out.
 
 ## Context size guarantee
 
@@ -296,7 +321,7 @@ script does the rest:
 
 ```
 decouper.sh          splits a document into a working directory
-fusion.sh            merges each item's VARIABLES (refine and map-reduce)
+fusion.sh            merges each item's VARIABLES (refine)
 lib/commun.sh        slicing, series, context budget, battery, temperature, ollama call
 refine/              refine.sh, refine-fr.Modelfile, refine-en.Modelfile
 map-reduce/          map-reduce.sh, map-reduce-fr.Modelfile, map-reduce-en.Modelfile

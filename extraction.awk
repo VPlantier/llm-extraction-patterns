@@ -1,5 +1,5 @@
 #!/usr/bin/gawk -f
-# Fusion des résultats (refine ou map-reduce), appelée par fusion.sh.
+# Fusion des résultats (refine), appelée par fusion.sh.
 #
 # Chaque ligne d'élément a la forme :
 #   * **<idée>** <précision> (EXTRAIT: <n>; NOM: valeur; ...)
@@ -10,9 +10,8 @@
 # Principe : on suppose que le modèle ne se trompe pas de numéro. Dans un
 # fichier NNN.md, seules les lignes dont EXTRAIT vaut NNN sont retenues ; les
 # autres sont des lignes recopiées d'une tranche précédente (ou des erreurs) :
-# elles sont ignorées. Une ligne sans EXTRAIT compte pour la tranche NNN : en
-# map-reduce, le modèle n'écrit pas EXTRAIT, chaque fichier ne venant que de
-# sa tranche. Le nom de la variable ajoutée est donné par -v nom_ext=...
+# elles sont ignorées. Une ligne sans EXTRAIT compte pour la tranche NNN (par
+# exemple une réponse map-reduce, fusionnée à la main). Le nom de la variable ajoutée est donné par -v nom_ext=...
 # (EXTRAIT par défaut). Un fichier dont le nom n'est pas un numéro (fusion faite
 # à la main) est lu en entier, avec EXTRAIT tel qu'il est écrit (« 1-4, 9 »).
 #
