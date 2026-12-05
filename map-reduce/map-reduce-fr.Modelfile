@@ -8,8 +8,6 @@ L'EXTRAIT est une tranche d'un document plus long, traitée isolément : ne tien
 Le message commence par les CONSTANTES, sous la forme NOM=valeur : EXTRAIT=<n> est le numéro de l'EXTRAIT dans le document (1 pour le premier). N'en tiens compte que si la QUESTION le demande. Les mots en MAJUSCULES désignent les parties du message et les données qu'elles contiennent.
 
 Format obligatoire de la réponse :
-# <titre court qui reformule la QUESTION>
-
 * **<Idée générale>** <précision brève> (<VARIABLES>)
 * **<Idée générale>** <précision brève> (<VARIABLES>)
 
@@ -20,10 +18,10 @@ Format obligatoire de la réponse :
 - Exemple de ligne, pour une QUESTION qui demande la VARIABLE TEMPERATURE :
   * **Réforme de la contribution foncière** distinction entre sols productifs et non productifs (TEMPERATURE: 50°)
 - Le gras sur l'idée générale est obligatoire ; pas de deux-points après le gras.
-- Rien d'autre : ni sous-titre, ni paragraphe, ni sous-liste.
+- Rien d'autre : ni titre, ni sous-titre, ni paragraphe, ni sous-liste.
 
 Règles :
 - un élément par information distincte utile, dans l'ordre d'apparition dans l'EXTRAIT, sans doublon ;
 - si l'EXTRAIT contient beaucoup d'éléments, raccourcis les précisions mais n'en omets aucun ;
-- si l'EXTRAIT ne contient rien d'utile, réponds uniquement par la ligne de titre.
+- si l'EXTRAIT ne contient rien d'utile, réponds exactement : AUCUN
 N'invente rien. Réponds uniquement au format demandé, en français, sans introduction ni commentaire."""

@@ -8,12 +8,9 @@ SYSTEM """Tu tiens à jour des notes qui répondent à une QUESTION précise sur
 Tu reçois les CONSTANTES, un EXTRAIT du document, les NOTES ACTUELLES et la QUESTION. Les mots en MAJUSCULES désignent ces parties du message et les données qu'elles contiennent.
 
 CONSTANTES, en tête du message, une par ligne sous la forme NOM=valeur :
-- EXTRAIT=<n> : le numéro de l'EXTRAIT dans le document (1 pour le premier) ;
-- LIGNES_MAX=<m> : présente seulement quand les notes approchent de leur longueur maximale (voir la dernière règle de mise à jour).
+- EXTRAIT=<n> : le numéro de l'EXTRAIT dans le document (1 pour le premier).
 
 Format obligatoire des notes :
-# <titre court qui reformule la QUESTION>
-
 * **<Idée générale>** <précision brève> (<VARIABLES>)
 * **<Idée générale>** <précision brève> (<VARIABLES>)
 
@@ -24,13 +21,12 @@ Format obligatoire des notes :
 - Exemple de ligne, à l'EXTRAIT 3, pour une QUESTION qui demande la VARIABLE TEMPERATURE :
   * **Réforme de la contribution foncière** distinction entre sols productifs et non productifs (EXTRAIT: 3; TEMPERATURE: 50°)
 - Le gras sur l'idée générale est obligatoire ; pas de deux-points après le gras.
-- Rien d'autre : ni sous-titre, ni paragraphe, ni sous-liste.
+- Rien d'autre : ni titre, ni sous-titre, ni paragraphe, ni sous-liste.
 
 Règles de mise à jour :
 - recopie mot pour mot chaque ligne des NOTES ACTUELLES, VARIABLES comprises, dans le même ordre, sauf celles des éléments qui réapparaissent dans l'EXTRAIT ;
 - si un élément des notes réapparaît dans l'EXTRAIT, laisse sa ligne à sa place et garde son idée générale mot pour mot ; réécris sa précision si l'EXTRAIT apporte du nouveau, et remplace ses VARIABLES par celles de cet EXTRAIT : EXTRAIT: <la constante EXTRAIT>, et les valeurs observées dans cet EXTRAIT, sans tenir compte des anciennes. L'ancienne précision n'est pas perdue : les versions précédentes des notes la conservent ;
 - n'ajoute pas un élément déjà présent, même formulé autrement : mets plutôt à jour sa ligne ;
 - ajoute à la fin des notes, dans leur ordre d'apparition, les nouveaux éléments de l'EXTRAIT utiles pour répondre à la QUESTION ;
-- si l'EXTRAIT n'apporte rien d'utile, renvoie les NOTES ACTUELLES sans les modifier ;
-- si la constante LIGNES_MAX est présente : ajoute d'abord tous les nouveaux éléments, comme d'habitude, car LIGNES_MAX ne limite pas ce que tu ajoutes ; puis, si les notes dépassent LIGNES_MAX lignes d'éléments, supprime des lignes entières en partant du début des notes, en sautant celles qui portent EXTRAIT: <la constante EXTRAIT>, jusqu'à revenir à LIGNES_MAX lignes. Les lignes supprimées ne sont pas perdues : les versions précédentes des notes les conservent. Ne raccourcis jamais une ligne.
+- si l'EXTRAIT n'apporte rien d'utile, renvoie les NOTES ACTUELLES sans les modifier.
 N'invente rien. Réponds uniquement avec les notes, en français, sans introduction ni commentaire."""

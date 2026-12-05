@@ -119,11 +119,9 @@ refine/refine.sh -d 3 -a 4 fr travail-debats fonciere "Quelles positions sont ex
 
 ## Output format
 
-The refine and map-reduce agents produce a title followed by a list, one line per item:
+The refine and map-reduce agents produce a list, one line per item, with no title (a model asked for a title sometimes adds one per item). In map-reduce, an excerpt with nothing useful gives `NONE`.
 
 ```
-# Debated topics and temperature
-
 * **Land tax reform** distinction between productive and unproductive land (EXCERPT: 3; TEMPERATURE: 50°)
 ```
 
@@ -138,17 +136,21 @@ by `;`:
   reuses the name, and capitals tell it which words structure the message.
 
 The message sent to the model starts with a `=== CONSTANTS ===` section, one per
-line (`NAME=value`): `EXCERPT=<n>`, and in refine, when needed, `MAX_LINES=<m>`
-(see below).
+line (`NAME=value`): `EXCERPT=<n>`.
 
 ### Notes length in refine
 
 The model appends new items at the end of the notes. When the previous notes
-reach `LIGNES_SEUIL` (70 %) of the limit, the script adds the `MAX_LINES`
-constant; the model then first adds every new item, and removes the oldest lines
-at the beginning if needed, except those it has just updated. The merge keeps the
-removed lines. The rest of the time the constant is absent, so the model is not
-tempted to fill the space.
+exceed the limit, the script itself removes the oldest lines, at the beginning,
+before handing them to the model: it brings them down to `LIGNES_GARDE` (70 %) of
+the limit, which leaves room for the excerpt's new items, however many. The merge keeps them, since they are in the
+previous versions. A removed debate that comes back later gets a new line; the
+merge joins it to the old one if the bold main idea is identical.
+
+Removing lines is not left to the model: it copies faithfully, but does not remove
+the lines it is asked to remove. With a `MAX_LINES` constant in the prompt, the
+notes on the parliamentary archives went from 34 requested lines to 56, until an
+answer was cut off by `num_predict`.
 
 The limit is computed from the previous notes: average cost of a line in tokens
 (characters / `CAR_PAR_TOKEN` / lines), and available room
@@ -157,7 +159,7 @@ The limit is computed from the previous notes: average cost of a line in tokens
 ## Merging: `fusion.sh`
 
 ```bash
-./fusion.sh [-t title] [-o output.md] [-e name] (directory | file1.md file2.md ...)
+./fusion.sh [-o output.md] [-e name] (directory | file1.md file2.md ...)
 ```
 
 The script reads the files in order and ignores titles and free text.
@@ -179,8 +181,8 @@ numbers, the others as a series of values.
 merge:  * **Land tax** detail (EXCERPT: 1-3, 5; TEMPERATURE: 10°, 10°, 20°, 50°)
 ```
 
-Whitespace and the `*`/`-` bullet are normalized. The most frequent title is
-kept, unless `-t` sets one.
+Whitespace and the `*`/`-` bullet are normalized. The result has no title:
+title lines (`#`) are ignored.
 
 - In refine, it runs automatically over the notes of the range's slices (`fusion_<from>-<to>.md`). This recovers lines the model removed or changed along the way.
 - In map-reduce, it is the *reduce* step (`final_<from>-<to>.md`).
@@ -195,7 +197,7 @@ max_chars = (num_ctx − k × num_predict − system − fixed text − MARGE_TO
 ```
 
 - `num_ctx`, `num_predict` and the system prompt are read from the model (`ollama show`).
-- The fixed text is the prompt built by `prompt_complet` (`lib/commun.sh`) without excerpt or notes, using 5-digit dummy constants: the leading `=== CONSTANTS ===` section (`EXCERPT=<n>`, slice number, 43 for `043.md`; in refine, `MAX_LINES=<m>`), section headers, question and instruction. When splitting, the question is not known yet: `QUESTION_MAX` characters are counted for it, plus 500 for the rest.
+- The fixed text is the prompt built by `prompt_complet` (`lib/commun.sh`) without excerpt or notes, using 5-digit dummy constants: the leading `=== CONSTANTS ===` section (`EXCERPT=<n>`, slice number, 43 for `043.md`), section headers, question and instruction. When splitting, the question is not known yet: `QUESTION_MAX` characters are counted for it, plus 500 for the rest.
 - `k = 1` reserves room for the answer. In refine, `k = 2`: the notes read back are a previous answer, so they are bounded by `num_predict`.
 - `CAR_PAR_TOKEN` defaults to 2.5, a conservative ratio (about 4.3 chars/token measured on French text with gemma4).
 
@@ -244,7 +246,7 @@ conservative for this document (numbers, tables, URLs, code...).
 | `RATIO_MAX` | 8 | chars/token ratio above which the answer is rejected (truncated prompt) |
 | `CIBLE_CTX` | 0.35 | max share of `num_ctx` taken by the excerpt (between 0 and 1) |
 | `LIGNES_PART` | 0.8 | refine: share of `num_predict` the notes may take |
-| `LIGNES_SEUIL` | 0.7 | refine: `MAX_LINES` is only given from this share of the limit on |
+| `LIGNES_GARDE` | 0.7 | refine: beyond the limit, share of the limit the notes are brought down to |
 | `TEMP_MAX` | 90 | temperature (°C) that triggers a pause |
 | `PAUSE_MAX` | 600 | max length (s) of a temperature pause before stopping |
 | `OLLAMA_URL` | `http://127.0.0.1:11434` | ollama server address |

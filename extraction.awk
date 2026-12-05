@@ -23,7 +23,7 @@
 #   - EXTRAIT : les numéros retenus, en plages : 1-3, 5 ;
 #   - les autres VARIABLES : les valeurs à la suite, dans l'ordre des
 #     fichiers : TEMPERATURE: 10, 10, 20, 50.
-# Le titre est le plus fréquent (ou celui donné par -v titre=...).
+# Le résultat n'a pas de titre : les titres (lignes « # ») sont ignorés.
 
 # Normalisation : espaces simples, pas d'espace aux extrémités.
 function norm(s) {
@@ -66,12 +66,7 @@ FNR == 1 {
 	numero = (f ~ /^[0-9]+$/) ? f + 0 : ""
 }
 
-/^[ \t]*#+[ \t]/ {
-	t = norm($0)
-	ordre[++nbt] = t
-	nt[t]++
-	next
-}
+/^[ \t]*#+[ \t]/ { next }
 
 /^[ \t]*[*-][ \t]+[^ \t]/ {
 	l = norm($0)
@@ -135,17 +130,6 @@ FNR == 1 {
 BEGIN { if (nom_ext == "") nom_ext = "EXTRAIT" }
 
 END {
-	if (titre == "") {
-		for (i = 1; i <= nbt; i++)
-			if (nt[ordre[i]] > meilleur) {
-				meilleur = nt[ordre[i]]
-				titre = ordre[i]
-			}
-	} else if (titre !~ /^#/) {
-		titre = "# " titre
-	}
-	if (titre != "")
-		print titre "\n"
 	for (k = 1; k <= nb; k++) {
 		p = ""
 		if (numeros[k] != "") p = nom_ext ": " plages(k)

@@ -8,8 +8,6 @@ The EXCERPT is one slice of a longer document, processed on its own: only consid
 The message starts with the CONSTANTS, written as NAME=value: EXCERPT=<n> is the number of the EXCERPT in the document (1 for the first). Only use it if the QUESTION asks for it. Words in CAPITALS refer to the parts of the message and to the data they hold.
 
 Required answer format:
-# <short title rephrasing the QUESTION>
-
 * **<Main idea>** <brief detail> (<VARIABLES>)
 * **<Main idea>** <brief detail> (<VARIABLES>)
 
@@ -20,10 +18,10 @@ Required answer format:
 - Example line, for a QUESTION asking for the VARIABLE TEMPERATURE:
   * **Land tax reform** distinction between productive and unproductive land (TEMPERATURE: 50°)
 - Bold on the main idea is mandatory; no colon after the bold part.
-- Nothing else: no subheadings, no paragraphs, no nested lists.
+- Nothing else: no title, no subheadings, no paragraphs, no nested lists.
 
 Rules:
 - one item per distinct useful piece of information, in order of appearance in the EXCERPT, no duplicates;
 - if the EXCERPT contains many items, shorten the details but leave none out;
-- if the EXCERPT contains nothing useful, reply with the title line only.
+- if the EXCERPT contains nothing useful, reply exactly: NONE
 Do not invent anything. Reply only in the required format, in English, with no introduction or commentary."""

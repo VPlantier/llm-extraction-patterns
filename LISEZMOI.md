@@ -124,11 +124,9 @@ refine/refine.sh -d 3 -a 4 fr travail-debats fonciere "Quelles positions sont ex
 
 ## Format des résultats
 
-Les agents refine et map-reduce produisent un titre suivi d'une liste, une ligne par élément :
+Les agents refine et map-reduce produisent une liste, une ligne par élément, sans titre (un modèle à qui l'on demande un titre en ajoute parfois un par élément). En map-reduce, un extrait sans rien d'utile donne `AUCUN`.
 
 ```
-# Sujets débattus et température
-
 * **Réforme de la contribution foncière** distinction entre sols productifs et non productifs (EXTRAIT: 3; TEMPERATURE: 50°)
 ```
 
@@ -145,17 +143,22 @@ séparées par `;` :
   les éléments qui structurent le message.
 
 Le message envoyé au modèle commence par la section `=== CONSTANTES ===`, une
-par ligne (`NOM=valeur`) : `EXTRAIT=<n>`, et en refine, quand il le faut,
-`LIGNES_MAX=<m>` (voir ci-dessous).
+par ligne (`NOM=valeur`) : `EXTRAIT=<n>`.
 
 ### Longueur des notes en refine
 
 Le modèle ajoute les nouveaux éléments à la fin des notes. Quand les notes
-précédentes atteignent `LIGNES_SEUIL` (70 %) de la limite, le script ajoute la
-constante `LIGNES_MAX` ; le modèle ajoute alors d'abord tous les nouveaux éléments,
-puis supprime au besoin les plus anciennes lignes, au début, sauf celles qu'il vient
-de mettre à jour. La fusion conserve les lignes supprimées. Le reste du temps, la
-constante est absente, pour ne pas inciter le modèle à remplir l'espace.
+précédentes dépassent la limite, le script retire lui-même les plus anciennes
+lignes, au début, avant de les donner au modèle : il les ramène à `LIGNES_GARDE`
+(70 %) de la limite, ce qui laisse la place aux nouveaux éléments de l'extrait,
+quel que soit leur nombre. La fusion les conserve, puisqu'elles
+sont dans les versions précédentes. Un débat retiré qui revient plus tard donne une
+nouvelle ligne ; la fusion la réunit à l'ancienne si l'idée en gras est identique.
+
+Ce n'est pas au modèle de supprimer les lignes : il recopie fidèlement, mais ne
+supprime pas celles qu'on lui demande de supprimer. Avec une constante `LIGNES_MAX`
+dans le prompt, les notes des Archives parlementaires sont passées de 34 lignes
+demandées à 56, jusqu'à une réponse coupée par `num_predict`.
 
 La limite est calculée d'après les notes précédentes : coût moyen d'une ligne en
 tokens (caractères / `CAR_PAR_TOKEN` / lignes), et place disponible
@@ -164,7 +167,7 @@ tokens (caractères / `CAR_PAR_TOKEN` / lignes), et place disponible
 ## Fusion : `fusion.sh`
 
 ```bash
-./fusion.sh [-t titre] [-o sortie.md] [-e nom] (dossier | fichier1.md fichier2.md ...)
+./fusion.sh [-o sortie.md] [-e nom] (dossier | fichier1.md fichier2.md ...)
 ```
 
 Le script lit les fichiers dans l'ordre et ignore les titres et le texte libre.
@@ -188,8 +191,8 @@ en série de valeurs.
 fusion : * **Rachat des droits féodaux** modalités (EXTRAIT: 1-3, 5; TEMPERATURE: 10°, 10°, 20°, 50°)
 ```
 
-Les espaces et la puce `*`/`-` sont normalisés. Le titre retenu est le plus
-fréquent, sauf si `-t` en impose un.
+Les espaces et la puce `*`/`-` sont normalisés. Le résultat n'a pas de titre :
+les lignes de titre (`#`) sont ignorées.
 
 - En refine, il est lancé automatiquement sur les notes des tranches de l'intervalle (`fusion_<de>-<à>.md`). Il récupère ainsi les lignes que le modèle a supprimées ou modifiées en route.
 - En map-reduce, il constitue l'étape *reduce* (`final_<de>-<à>.md`).
@@ -204,7 +207,7 @@ max_car = (num_ctx − k × num_predict − système − texte fixe − MARGE_TO
 ```
 
 - `num_ctx`, `num_predict` et le prompt système sont lus dans le modèle (`ollama show`).
-- Le texte fixe est le prompt produit par `prompt_complet` (`lib/commun.sh`) sans extrait ni notes, avec des constantes fictives de 5 chiffres : section `=== CONSTANTES ===` (`EXTRAIT=<n>`, numéro de la tranche, 43 pour `043.md` ; en refine, `LIGNES_MAX=<m>`) en tête, titres de sections, question et consigne. Au découpage, la question n'est pas encore connue : on compte `QUESTION_MAX` caractères pour elle, plus 500 pour le reste.
+- Le texte fixe est le prompt produit par `prompt_complet` (`lib/commun.sh`) sans extrait ni notes, avec des constantes fictives de 5 chiffres : section `=== CONSTANTES ===` (`EXTRAIT=<n>`, numéro de la tranche, 43 pour `043.md` ) en tête, titres de sections, question et consigne. Au découpage, la question n'est pas encore connue : on compte `QUESTION_MAX` caractères pour elle, plus 500 pour le reste.
 - `k = 1` (réservation pour la réponse). En refine, `k = 2` : les notes relues sont une réponse précédente, donc bornées par `num_predict`.
 - `CAR_PAR_TOKEN` vaut 2,5 par défaut, un ratio prudent : on mesure environ 4,3 caractères par token sur du français avec gemma4.
 
@@ -254,7 +257,7 @@ tableaux, URL, code...).
 | `RATIO_MAX` | 8 | ratio caractères/token au-delà duquel la réponse est rejetée (prompt tronqué) |
 | `CIBLE_CTX` | 0.35 | part maximale de `num_ctx` occupée par l'extrait (entre 0 et 1) |
 | `LIGNES_PART` | 0.8 | refine : part de `num_predict` que les notes peuvent occuper |
-| `LIGNES_SEUIL` | 0.7 | refine : `LIGNES_MAX` n'est donnée qu'à partir de cette part de la limite |
+| `LIGNES_GARDE` | 0.7 | refine : au-delà de la limite, part de la limite à laquelle les notes sont ramenées |
 | `TEMP_MAX` | 90 | température (°C) déclenchant une pause |
 | `PAUSE_MAX` | 600 | durée maximale (s) d'une pause pour température, avant arrêt |
 | `OLLAMA_URL` | `http://127.0.0.1:11434` | adresse du serveur ollama |
