@@ -117,9 +117,18 @@ premier-dernier/premier-dernier.sh fr travail-debats nourriture "un mot qui dés
 refine/refine.sh -d 3 -a 4 fr travail-debats fonciere "Quelles positions sont exprimées sur la contribution foncière ?"
 ```
 
+Three examples on whole books, each with its script, its result and a document
+describing the test (the converted book is not versioned):
+
+| Directory | Mode | Document | Description |
+|-----------|------|----------|-------------|
+| `exemples/broglie/` | resume | Broglie, *Questions de religion et d'histoire* (1860) | [Broglie.md](exemples/broglie/Broglie.md) (French) |
+| `exemples/archives-parlementaires/` | first-last, refine | *Archives parlementaires*, volume XIX (1790) | [Archives-parlementaires.md](exemples/archives-parlementaires/Archives-parlementaires.md) (French) |
+| `exemples/crisis-of-democracy/` | map-reduce (English) | Crozier, Huntington, Watanuki, *The Crisis of Democracy* (1975) | [Crisis-of-democracy.md](exemples/crisis-of-democracy/Crisis-of-democracy.md) |
+
 ## Output format
 
-The refine agent produces a list, one line per item, with no title (a model asked for a title sometimes adds one per item).
+The refine agent produces a list, one line per item, with no title.
 
 ```
 * **Land tax reform** distinction between productive and unproductive land (EXCERPT: 3; TEMPERATURE: 50°)
@@ -140,8 +149,7 @@ line (`NAME=value`): `EXCERPT=<n>`.
 ### map-reduce format
 
 The map-reduce agent produces, for each item, a level-3 title followed by a
-paragraph: a list prompts the model to be brief, to the point of making the
-details unclear. There are no VARIABLES: they serve the per-item merge, which
+paragraph: a list pushes the model to overly brief details. There are no VARIABLES: they serve the per-item merge, which
 map-reduce does not use; the model does not write the excerpt number either. An
 excerpt with nothing useful gives `NONE`.
 
@@ -169,9 +177,7 @@ previous versions. A removed debate that comes back later gets a new line; the
 merge joins it to the old one if the bold main idea is identical.
 
 Removing lines is not left to the model: it copies faithfully, but does not remove
-the lines it is asked to remove. With a `MAX_LINES` constant in the prompt, the
-notes on the parliamentary archives went from 34 requested lines to 56, until an
-answer was cut off by `num_predict`.
+the lines it is asked to remove.
 
 The limit is computed from the previous notes: average cost of a line in tokens
 (characters / `CAR_PAR_TOKEN` / lines), and available room
@@ -206,9 +212,8 @@ Whitespace and the `*`/`-` bullet are normalized. The result has no title:
 title lines (`#`) are ignored.
 
 - In refine, it runs automatically over the notes of the range's slices (`fusion_<from>-<to>.md`). This recovers lines the model removed or changed along the way.
-- map-reduce does not use it. Each slice is processed on its own, so two slices
-  almost never give the same bold main idea, and grouping by item has nothing to
-  gather (65 lines in, 65 lines out on *The Crisis of Democracy*). The *reduce*
+- map-reduce does not use it: each slice is processed on its own, so two slices
+  almost never give the same item, and grouping has nothing to gather. The *reduce*
   step (`final_<from>-<to>.md`) puts the answers one after the other, in slice
   order, each under a `## Excerpt n` title; `NONE` answers are left out.
 
@@ -249,7 +254,8 @@ ollama API response and **stops without saving anything** for the slice if:
 - ollama rejects the request because it exceeds the context (the request sets
   `truncate: false` and `shift: false`; without them, ollama silently cuts a prompt that
   is too long down to half of `num_ctx`, or forgets the start of the context while writing);
-- the answer was cut off by `num_predict` (`done_reason` = `length`);
+- the answer was cut off by `num_predict` (`done_reason` = `length`); map-reduce
+  then runs the slice again with shorter paragraphs (see "map-reduce format");
 - the actual prompt (`prompt_eval_count`) + `num_predict` exceeds `num_ctx`: the estimate
   was wrong;
 - the chars/token ratio exceeds `RATIO_MAX`: the model read far fewer tokens than the
@@ -291,9 +297,8 @@ may hit the `num_predict` limit: the script then stops, and you should re-split 
 The prompt holds no answer format: the request is enough ("Summarise this text
 in the author's style."), the rest is in the Modelfile.
 
-The model never copies anything. Tests showed it summarises a text in a given
-number of words well, but copies unchanged a text it is asked to rewrite
-shorter. Its only task is therefore to summarise a text in `WORDS` words, and the
+The model never copies anything: it summarises a text in a given number of words
+well, but copies unchanged a text it is asked to rewrite shorter. Its only task is therefore to summarise a text in `WORDS` words, and the
 script does the rest:
 
 - at each slice, the model summarises the slice, with the previous summary as
@@ -327,7 +332,8 @@ refine/              refine.sh, refine-fr.Modelfile, refine-en.Modelfile
 map-reduce/          map-reduce.sh, map-reduce-fr.Modelfile, map-reduce-en.Modelfile
 premier-dernier/     premier-dernier.sh, premier-dernier-fr.Modelfile, premier-dernier-en.Modelfile
 resume/              resume.sh, resume-fr.Modelfile, resume-en.Modelfile
-exemples/            test document
+exemples/            test documents; broglie/, archives-parlementaires/,
+                     crisis-of-democracy/: examples on whole books
 ```
 
 Working directory:

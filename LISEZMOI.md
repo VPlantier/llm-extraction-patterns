@@ -122,9 +122,18 @@ premier-dernier/premier-dernier.sh fr travail-debats nourriture "un mot qui dés
 refine/refine.sh -d 3 -a 4 fr travail-debats fonciere "Quelles positions sont exprimées sur la contribution foncière ?"
 ```
 
+Trois exemples sur des livres entiers, chacun avec son script, son résultat et un
+document qui décrit le test (le livre converti n'est pas versionné) :
+
+| Dossier | Mode | Document | Description |
+|---------|------|----------|-------------|
+| `exemples/broglie/` | resume | Broglie, *Questions de religion et d'histoire* (1860) | [Broglie.md](exemples/broglie/Broglie.md) |
+| `exemples/archives-parlementaires/` | premier-dernier, refine | *Archives parlementaires*, tome XIX (1790) | [Archives-parlementaires.md](exemples/archives-parlementaires/Archives-parlementaires.md) |
+| `exemples/crisis-of-democracy/` | map-reduce (en anglais) | Crozier, Huntington, Watanuki, *The Crisis of Democracy* (1975) | [Crisis-of-democracy.md](exemples/crisis-of-democracy/Crisis-of-democracy.md) |
+
 ## Format des résultats
 
-L'agent refine produit une liste, une ligne par élément, sans titre (un modèle à qui l'on demande un titre en ajoute parfois un par élément).
+L'agent refine produit une liste, une ligne par élément, sans titre.
 
 ```
 * **Réforme de la contribution foncière** distinction entre sols productifs et non productifs (EXTRAIT: 3; TEMPERATURE: 50°)
@@ -147,8 +156,7 @@ par ligne (`NOM=valeur`) : `EXTRAIT=<n>`.
 ### Format de map-reduce
 
 L'agent map-reduce produit, pour chaque élément, un titre de niveau 3 suivi d'un
-paragraphe : une liste incite le modèle à être bref, au point de rendre les
-précisions peu claires. Il n'y a pas de VARIABLES : elles servent à la fusion
+paragraphe : une liste pousse le modèle à des précisions trop brèves. Il n'y a pas de VARIABLES : elles servent à la fusion
 par élément, que map-reduce n'utilise pas ; le modèle n'écrit pas non plus le
 numéro de l'extrait. Un extrait sans rien d'utile donne `AUCUN`.
 
@@ -178,9 +186,7 @@ sont dans les versions précédentes. Un débat retiré qui revient plus tard do
 nouvelle ligne ; la fusion la réunit à l'ancienne si l'idée en gras est identique.
 
 Ce n'est pas au modèle de supprimer les lignes : il recopie fidèlement, mais ne
-supprime pas celles qu'on lui demande de supprimer. Avec une constante `LIGNES_MAX`
-dans le prompt, les notes des Archives parlementaires sont passées de 34 lignes
-demandées à 56, jusqu'à une réponse coupée par `num_predict`.
+supprime pas celles qu'on lui demande de supprimer.
 
 La limite est calculée d'après les notes précédentes : coût moyen d'une ligne en
 tokens (caractères / `CAR_PAR_TOKEN` / lignes), et place disponible
@@ -217,10 +223,9 @@ Les espaces et la puce `*`/`-` sont normalisés. Le résultat n'a pas de titre :
 les lignes de titre (`#`) sont ignorées.
 
 - En refine, il est lancé automatiquement sur les notes des tranches de l'intervalle (`fusion_<de>-<à>.md`). Il récupère ainsi les lignes que le modèle a supprimées ou modifiées en route.
-- map-reduce ne s'en sert pas. Chaque tranche étant traitée isolément, deux
-  tranches ne donnent presque jamais la même idée en gras, et le regroupement
-  par élément n'a rien à réunir (65 lignes en entrée, 65 en sortie sur *The
-  Crisis of Democracy*). L'étape *reduce* (`final_<de>-<à>.md`) met les
+- map-reduce ne s'en sert pas : chaque tranche étant traitée isolément, deux
+  tranches ne donnent presque jamais le même élément, et le regroupement n'a
+  rien à réunir. L'étape *reduce* (`final_<de>-<à>.md`) met les
   réponses à la suite, dans l'ordre des tranches, chacune sous un titre
   `## Extrait n` ; les réponses `AUCUN` sont omises.
 
@@ -261,7 +266,9 @@ prompt (`truncate: false`) ou d'oublier le début du contexte pendant l'écritur
 moitié de `num_ctx`. Le script **s'arrête sans rien enregistrer** pour la tranche si :
 
 - ollama refuse la requête parce qu'elle dépasse le contexte ;
-- la réponse a été coupée par `num_predict` (`done_reason` = `length`) ;
+- la réponse a été coupée par `num_predict` (`done_reason` = `length`) ; map-reduce
+  relance alors la tranche avec des paragraphes plus courts (voir « Format de
+  map-reduce ») ;
 - le prompt réel (`prompt_eval_count`) + `num_predict` dépasse `num_ctx` : l'estimation
   était fausse ;
 - le ratio caractères/token dépasse `RATIO_MAX` : le modèle a lu bien moins de tokens
@@ -307,9 +314,8 @@ s'arrête alors, et il faut redécouper avec une taille plus petite.
 Le prompt ne contient pas de format de réponse : la demande suffit (« Résume ce
 texte dans le style de l'auteur. »), le reste est dans le Modelfile.
 
-Le modèle ne recopie jamais rien. Les essais l'ont montré : il résume bien un
-texte en un nombre de mots donné, mais recopie tel quel un texte qu'on lui
-demande de réécrire plus court. Il n'a donc qu'une tâche, résumer un texte en
+Le modèle ne recopie jamais rien : il résume bien un texte en un nombre de mots
+donné, mais recopie tel quel un texte qu'on lui demande de réécrire plus court. Il n'a donc qu'une tâche, résumer un texte en
 `MOTS` mots, et le script fait le reste :
 
 - à chaque tranche, le modèle résume la tranche, avec le résumé précédent comme
@@ -343,7 +349,8 @@ refine/              refine.sh, refine-fr.Modelfile, refine-en.Modelfile
 map-reduce/          map-reduce.sh, map-reduce-fr.Modelfile, map-reduce-en.Modelfile
 premier-dernier/     premier-dernier.sh, premier-dernier-fr.Modelfile, premier-dernier-en.Modelfile
 resume/              resume.sh, resume-fr.Modelfile, resume-en.Modelfile
-exemples/            document de test
+exemples/            documents de test ; broglie/, archives-parlementaires/,
+                     crisis-of-democracy/ : exemples sur des livres entiers
 ```
 
 Dossier de travail :
